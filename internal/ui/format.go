@@ -92,18 +92,6 @@ func pctBarUsed(pct int, sev smart.Severity) string {
 	return fmt.Sprintf("%s %d%%", sevText(sev, full+empty), used)
 }
 
-// tempSeverity grades a temperature for display colouring only; health never derives from it.
-func tempSeverity(celsius int) smart.Severity {
-	switch {
-	case celsius >= 65:
-		return smart.SeverityFailing
-	case celsius >= 55:
-		return smart.SeverityCaution
-	default:
-		return smart.SeverityOK
-	}
-}
-
 // healthGlyph is the tinted severity mark; the shape carries severity where colour cannot.
 func healthGlyph(s smart.Severity) string {
 	return sevText(s, severityGlyph(s))
@@ -229,9 +217,9 @@ func capacityString(r *smart.Report) string {
 
 // tempMarkup tints a temperature only outside the OK band; its trailing reset
 // returns to the widget default, so place it where that is harmless.
-func tempMarkup(celsius int) string {
+func tempMarkup(celsius int, limits smart.TempLimits) string {
 	s := fmt.Sprintf("%d°C", celsius)
-	sev := tempSeverity(celsius)
+	sev := limits.Severity(celsius)
 	if sev == smart.SeverityOK {
 		return s
 	}
@@ -241,7 +229,7 @@ func tempMarkup(celsius int) string {
 // tempCell is tempMarkup for a whole report, dash when unreported.
 func tempCell(r *smart.Report) string {
 	if t, ok := r.CurrentTemp(); ok {
-		return tempMarkup(t)
+		return tempMarkup(t, r.TempLimits())
 	}
 	return dash
 }

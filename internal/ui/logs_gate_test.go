@@ -45,6 +45,7 @@ func TestLogsTabAvailabilityPerFixture(t *testing.T) {
 		"smart-990pro.json":           true,
 		"smart-apple-nvme.json":       false,
 		"smart-hfs512.json":           true,
+		"smart-mzvlb1t0.json":         true,
 		"smart-nvme-errors.json":      true,
 		"smart-nvme.json":             true,
 		"smart-sda-errors.json":       true,

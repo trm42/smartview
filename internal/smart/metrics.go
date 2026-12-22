@@ -138,6 +138,58 @@ func (r *Report) CurrentTemp() (int, bool) {
 	return 0, false
 }
 
+// TempLimits are the Celsius readings at which a drive grades Caution and Failing.
+type TempLimits struct{ Caution, Failing int }
+
+// defaultTempLimits are hard-disk assumptions for a drive that reports no limits.
+var defaultTempLimits = TempLimits{Caution: 55, Failing: 65}
+
+// tempLimitGap separates the two limits when a drive reports only one distinct value.
+const tempLimitGap = 5
+
+// TempLimits returns the drive's own temperature limits, or defaultTempLimits when it reports none.
+func (r *Report) TempLimits() TempLimits {
+	if r.Temperature == nil {
+		return defaultTempLimits
+	}
+	limit := func(p *int) int {
+		if p == nil || *p <= 0 || !plausibleTemp(*p) {
+			return 0
+		}
+		return *p
+	}
+	caution, failing := r.Temperature.OpLimitMax, r.Temperature.CriticalLimitMax
+	if r.IsATA() {
+		// smartctl may fill op_limit_max from SCT's recommended maximum, as low as 40 °C.
+		caution, failing = nil, r.Temperature.LimitMax
+		if v, ok := r.deviceStat("Specified Maximum Operating Temperature"); ok {
+			caution = new(int(v))
+		}
+	}
+	l := TempLimits{Caution: limit(caution), Failing: limit(failing)}
+	switch {
+	case l == TempLimits{}:
+		return defaultTempLimits
+	case l.Failing == 0:
+		l.Failing = l.Caution + tempLimitGap
+	case l.Caution == 0 || l.Caution >= l.Failing:
+		l.Caution = l.Failing - tempLimitGap
+	}
+	return l
+}
+
+// Severity grades a temperature for display colouring only; Overall never derives from it.
+func (l TempLimits) Severity(celsius int) Severity {
+	switch {
+	case celsius >= l.Failing:
+		return SeverityFailing
+	case celsius >= l.Caution:
+		return SeverityCaution
+	default:
+		return SeverityOK
+	}
+}
+
 // PowerOnHours returns the accumulated power-on time in hours.
 func (r *Report) PowerOnHours() (int, bool) {
 	if r.PowerOnTime != nil {

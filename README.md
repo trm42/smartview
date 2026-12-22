@@ -15,6 +15,8 @@ and whether anything has ever failed.
 - Live drive list with a health glyph (`●` OK, `▲` caution, `■` failing,
   `?` no data — the drive could not be read),
   protocol, capacity and temperature.
+- Temperatures coloured against the limits the drive itself reports, or
+  55 °C / 65 °C when it reports none.
 - The ATA attribute table or NVMe health log, sorted by severity, with a
   plain-language explanation of whichever row you select.
 - Seagate FARM metrics, including per-head reallocated-sector and resistance

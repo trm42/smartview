@@ -66,13 +66,17 @@ func temperatureSection() fleetSection {
 		available: func(rows []fleetRow) bool {
 			return anyRow(rows, func(r *smart.Report) bool { _, ok := r.CurrentTemp(); return ok })
 		},
-		rank: rankBy((*smart.Report).CurrentTemp),
+		rank: rankBy(func(r *smart.Report) (int, bool) {
+			t, ok := r.CurrentTemp()
+			// Worst grade first, since limits differ per drive, then hottest.
+			return int(r.TempLimits().Severity(t))*1000 + t, ok
+		}),
 		cells: func(row fleetRow) []fleetCell {
 			r := row.rep
 			now := numCell(dash)
 			sev := smart.SeverityOK
 			if t, ok := r.CurrentTemp(); ok {
-				sev = tempSeverity(t)
+				sev = r.TempLimits().Severity(t)
 				now = sevCell(fmt.Sprintf("%d°C", t), sev)
 			}
 

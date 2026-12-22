@@ -67,10 +67,11 @@ wake it.
 `internal/smart/testdata/` fixtures cover ATA SSDs and HDDs, NVMe, sparse Apple
 NVMe, and two Seagate FARM logs. Fixture mode **bypasses the smartctl preflight** entirely, so
 smartmontools need not be installed. Drive the resulting TUI with `expect` under
-a pty (`sleep`, `send` keys, `send "q"` to quit), exactly as above. Every
-captured fixture has an empty error log, so only the hand-crafted ones exercise
-the Logs tab's decoded-error-entry renderer: `smart-{sda,nvme}-errors.json`
-and `smart-sdc-failing.json` (see Tests below).
+a pty (`sleep`, `send` keys, `send "q"` to quit), exactly as above. The
+Logs tab's decoded-error-entry renderer is exercised by the hand-crafted
+`smart-{sda,nvme}-errors.json` and `smart-sdc-failing.json` (see Tests below)
+and by one captured drive, `smart-mzvlb1t0.json`, whose entries are benign
+rejected commands on a healthy drive; every other captured error log is empty.
 
 `--fixtures` is only honored by a `-tags dev` build: a release build (plain
 `go build`) still accepts the flag but rejects it at startup with a rebuild
@@ -302,6 +303,15 @@ goroutine (`setNarrow` in app.go is the pattern).
   a gauge (the NVMe health log) over a row (any fallback). `PctUsedSeverity`
   and `SpareSeverity` are the only wear graders: `Overall` grades the same
   readings through them, so no gauge, row or bar can disagree with the verdict.
+- **Temperature is graded by the drive's own limits** (`Report.TempLimits`).
+  NVMe reads `op_limit_max` as Caution and `critical_limit_max` as Failing. ATA
+  reads Caution from Device Statistics and Failing from `limit_max`, never
+  `op_limit_max`: without that statistic smartctl fills it from the SCT
+  history's *recommended* maximum (40 on the Exos). Where both limits are the
+  same or one is missing, `tempLimitGap` separates them; a drive reporting
+  neither gets the hard-disk assumption of 55/65 °C. Every temperature sink
+  grades through `TempLimits.Severity`; it is colouring only, and `Overall`
+  never reads it.
 - **Capability-driven tabs** (detail.go). `allTabs` is the registry: one entry
   per tab pairing its id and title with the predicate that decides whether this
   drive has data for it, so adding a view is one entry plus a `buildTabView`
@@ -667,14 +677,14 @@ goroutine (`setNarrow` in app.go is the pattern).
 ## Tests
 
 `internal/smart/testdata/` holds real captured fixtures (WD SN770, OEM SN730,
-Samsung 990 PRO and SK Hynix NVMe; Seagate Exos, Seagate ST4000DM004 and WD
+Samsung 990 PRO, OEM Samsung MZVLB1T0 and SK Hynix NVMe; Seagate Exos, Seagate ST4000DM004 and WD
 Ultrastar HDDs; Samsung 850 EVO and 860 QVO SSDs; sparse Apple NVMe; and two
 Seagate FARM logs). `smart_test.go` parses the original set in detail;
 `metrics_test.go` and `logs_gate_test.go` cover every fixture, the latter
 failing on one it does not list. A FARM log pairs with its drive by serial in
 the dev loader, and a hand-crafted copy serialled `<serial>-TAG` shares its
 source's log (`TestFixtureFarmPairsBySerial`), plus hand-crafted variants: `smart-{sda,nvme}-errors.json`, copies of
-healthy drives under unique device names, populate the otherwise-empty error
+healthy drives under unique device names, populate the mostly empty error
 tables (the ATA one grades Caution from its error
 log alone, every attribute in range), and `smart-sdc-failing.json` is the only
 Failing drive in the set — a pre-fail attribute below threshold (Failing), a

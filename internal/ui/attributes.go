@@ -484,9 +484,10 @@ func nvmeRows(r *smart.Report) []attrKV {
 		// Grade on the hottest sensor: the composite can sit in range while one is past it.
 		parts := make([]string, len(h.TemperatureSensors))
 		rowSev := smart.SeverityOK
+		limits := r.TempLimits()
 		for i, t := range h.TemperatureSensors {
-			parts[i] = tempMarkup(t)
-			rowSev = max(rowSev, tempSeverity(t))
+			parts[i] = tempMarkup(t, limits)
+			rowSev = max(rowSev, limits.Severity(t))
 		}
 		add("Sensors", strings.Join(parts, ", "), rowSev)
 	}

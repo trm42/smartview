@@ -226,6 +226,36 @@ func TestNVMeSensorsCarrySeverity(t *testing.T) {
 	}
 }
 
+// TestTemperatureViewsUseDriveLimits: a reading past the defaults but under the drive's own
+// limits is in band wherever a temperature is graded.
+func TestTemperatureViewsUseDriveLimits(t *testing.T) {
+	setTheme(dark)
+	r := &smart.Report{
+		Temperature: &smart.Temperature{Current: new(67), OpLimitMax: new(84), CriticalLimitMax: new(85)},
+		NVMeHealth:  &smart.NVMeHealth{TemperatureSensors: []int{67, 43}},
+		FARM:        &smart.FARM{Environment: smart.FARMEnvironment{CurrentTemp: 67}},
+	}
+	if got := tempCell(r); got != "67°C" {
+		t.Errorf("tempCell = %q, want it untinted", got)
+	}
+	rows := nvmeRows(r)
+	i := slices.IndexFunc(rows, func(r attrKV) bool { return r.k == "Sensors" })
+	if i < 0 || rows[i].sev != smart.SeverityOK || rows[i].v != "67°C, 43°C" {
+		t.Errorf("Sensors row not graded in band: %+v", rows)
+	}
+	want := &strings.Builder{}
+	farmRow(want, "Temp now", "67°C")
+	if got := farmBoxText(writeFarmEnvironment, r); !strings.Contains(got, want.String()) {
+		t.Errorf("FARM temperature tinted: %q", got)
+	}
+	if got := temperatureSection().cells(fleetRow{rep: r})[0].color; got != attrTextColor(smart.SeverityOK) {
+		t.Errorf("fleet temperature colour = %v, want the in-band one", got)
+	}
+	if got := buildTempSparkline(r, []float64{66, 67}).(*rangeChart).color; got != activeTheme.BarHealthy {
+		t.Errorf("chart colour = %v, want BarHealthy", got)
+	}
+}
+
 // TestUnreportedReadingUsesThemedDash: an unreported raw value renders as the themed dash.
 func TestUnreportedReadingUsesThemedDash(t *testing.T) {
 	setTheme(dark)

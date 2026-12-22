@@ -30,7 +30,7 @@ type farmView struct {
 type farmBox struct {
 	tv    *tview.TextView
 	text  string
-	write func(*strings.Builder, *smart.FARM)
+	write func(*strings.Builder, *smart.Report)
 }
 
 func newFarmView(r *smart.Report) *farmView {
@@ -70,7 +70,7 @@ func (v *farmView) refresh(r *smart.Report, _ []float64) {
 	}
 
 	for i := range v.boxes {
-		v.boxes[i].text = farmBoxText(v.boxes[i].write, f)
+		v.boxes[i].text = farmBoxText(v.boxes[i].write, r)
 	}
 
 	v.charts = v.charts[:0]
@@ -169,15 +169,15 @@ func buildFarmGrid(drive, env, errors, workload tview.Primitive, topRowH, bottom
 }
 
 // farmBoxText builds a single box's text via the matching writeFarm* helper.
-func farmBoxText(write func(*strings.Builder, *smart.FARM), f *smart.FARM) string {
+func farmBoxText(write func(*strings.Builder, *smart.Report), r *smart.Report) string {
 	var b strings.Builder
-	write(&b, f)
+	write(&b, r)
 	return b.String()
 }
 
 // writeFarmDriveInfo renders the drive/wear summary block.
-func writeFarmDriveInfo(b *strings.Builder, f *smart.FARM) {
-	d := f.DriveInfo
+func writeFarmDriveInfo(b *strings.Builder, r *smart.Report) {
+	d := r.FARM.DriveInfo
 	farmRow(b, "Recording", orDash(esc(d.RecordingType)))
 	if d.RotationRate > 0 {
 		farmRow(b, "Spindle", fmt.Sprintf("%d rpm", d.RotationRate))
@@ -190,8 +190,8 @@ func writeFarmDriveInfo(b *strings.Builder, f *smart.FARM) {
 }
 
 // writeFarmErrors renders the health-graded error/reliability counters.
-func writeFarmErrors(b *strings.Builder, f *smart.FARM) {
-	e := f.Errors
+func writeFarmErrors(b *strings.Builder, r *smart.Report) {
+	e := r.FARM.Errors
 	farmCount(b, "Unrecoverable read", e.UnrecoverableRead, smart.SeverityFailing)
 	farmCount(b, "Unrecoverable write", e.UnrecoverableWrite, smart.SeverityFailing)
 	farmCount(b, "Reallocated sectors", e.ReallocatedSectors, smart.SeverityFailing)
@@ -203,10 +203,10 @@ func writeFarmErrors(b *strings.Builder, f *smart.FARM) {
 }
 
 // writeFarmEnvironment renders temperatures and power-rail telemetry.
-func writeFarmEnvironment(b *strings.Builder, f *smart.FARM) {
-	e := f.Environment
-	farmRow(b, "Temp now", tempMarkup(e.CurrentTemp))
-	farmRow(b, "Temp avg", tempMarkup(e.AverageTemp))
+func writeFarmEnvironment(b *strings.Builder, r *smart.Report) {
+	e, limits := r.FARM.Environment, r.TempLimits()
+	farmRow(b, "Temp now", tempMarkup(e.CurrentTemp, limits))
+	farmRow(b, "Temp avg", tempMarkup(e.AverageTemp, limits))
 	farmRow(b, "Temp range", fmt.Sprintf("%d–%d°C (life), spec %d–%d°C",
 		e.LowestTemp, e.HighestTemp, e.MinTemp, e.MaxTemp))
 	farmRow(b, "12V rail", fmt.Sprintf("%s now  (%s–%s)",
@@ -216,9 +216,9 @@ func writeFarmEnvironment(b *strings.Builder, f *smart.FARM) {
 }
 
 // writeFarmWorkload renders lifetime command and data-transfer totals.
-func writeFarmWorkload(b *strings.Builder, f *smart.FARM) {
-	w := f.Workload
-	sectorBytes := f.DriveInfo.LogicalSectorB
+func writeFarmWorkload(b *strings.Builder, r *smart.Report) {
+	w := r.FARM.Workload
+	sectorBytes := r.FARM.DriveInfo.LogicalSectorB
 	if sectorBytes == 0 {
 		sectorBytes = 512
 	}
