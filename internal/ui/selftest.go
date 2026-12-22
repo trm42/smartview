@@ -28,13 +28,9 @@ func (a *App) observeSelfTest(name string, rep *smart.Report) {
 		return
 	}
 	if _, _, running := rep.SelfTestProgress(); running {
-		if !st.seen {
-			st.seen = true
-			a.startedTests[name] = st
-		}
-		return
-	}
-	if st.seen {
+		st.seen = true
+		a.startedTests[name] = st
+	} else if st.seen {
 		delete(a.startedTests, name)
 	}
 }

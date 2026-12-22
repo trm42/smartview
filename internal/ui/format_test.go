@@ -243,7 +243,7 @@ func TestShortDeviceKeepsDistinguishingPart(t *testing.T) {
 func TestHangingIndentSplitsOnDisplayColumns(t *testing.T) {
 	const valueCol = identityValueCol
 	// The Overview identity row: 12 bytes of markup around a 14-cell key.
-	key := "[::b]" + padRight("Device", 14) + "[-:-:-] "
+	key := "[::b]" + padCells("Device", 14) + "[-:-:-] "
 	if w := tview.TaggedStringWidth(key); w != valueCol {
 		t.Fatalf("test premise: key column is %d cells, want %d", w, valueCol)
 	}
@@ -325,7 +325,7 @@ func TestHangingIndentSplitsOnDisplayColumns(t *testing.T) {
 // is worth no cells, an escaped bracket is worth its own, and a cut may not land
 // inside either.
 func TestSplitAtWidth(t *testing.T) {
-	head, tail := splitAtWidth("[::b]"+padRight("Model", 14)+"[-:-:-] Samsung", 15)
+	head, tail := splitAtWidth("[::b]"+padCells("Model", 14)+"[-:-:-] Samsung", 15)
 	if tview.TaggedStringWidth(head) != 15 {
 		t.Errorf("head = %q, %d cells, want 15", head, tview.TaggedStringWidth(head))
 	}

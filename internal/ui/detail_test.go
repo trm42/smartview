@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/trm42/smartview/internal/smart"
@@ -14,18 +15,6 @@ func tabIDs(tabs []tab) []string {
 		ids[i] = t.id
 	}
 	return ids
-}
-
-func eqStrs(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }
 
 func TestVisibleTabs(t *testing.T) {
@@ -60,7 +49,7 @@ func TestVisibleTabs(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := tabIDs(visibleTabs(&c.r, false)); !eqStrs(got, c.want) {
+			if got := tabIDs(visibleTabs(&c.r, false)); !slices.Equal(got, c.want) {
 				t.Errorf("visibleTabs = %v, want %v", got, c.want)
 			}
 		})

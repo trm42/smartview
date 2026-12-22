@@ -160,12 +160,7 @@ func (a *App) toggleFleet() {
 func (a *App) exitFleet(toDetail bool) {
 	a.fleetMode = false
 	a.bodyPages.SwitchToPage(pageDrives)
-	// Narrow has no list on-tree to focus.
-	if toDetail || a.narrow {
-		a.app.SetFocus(a.detail.content())
-	} else {
-		a.app.SetFocus(a.list)
-	}
+	a.focusPane(!toDetail)
 	a.refreshChrome()
 }
 
@@ -180,6 +175,25 @@ func (a *App) openDrive(name string) {
 		a.list.SetCurrentItem(i)
 	}
 	a.exitFleet(true)
+}
+
+// keepDetailFocus runs update, which may destroy the focused tab view, then re-homes focus
+// if it was on the detail.
+func (a *App) keepDetailFocus(update func()) {
+	focused := a.detail.HasFocus()
+	update()
+	if focused {
+		a.app.SetFocus(a.detail.content())
+	}
+}
+
+// focusPane focuses the list, or the detail when list is false or narrow has it off-tree.
+func (a *App) focusPane(list bool) {
+	if list && !a.narrow {
+		a.app.SetFocus(a.list)
+		return
+	}
+	a.app.SetFocus(a.detail.content())
 }
 
 // focusDetail moves focus to the detail body and resyncs the chrome.
@@ -239,17 +253,15 @@ func (a *App) focusLeft() {
 }
 
 // triggerRefresh asks the poll loop to fetch now, honouring the standby policy.
-func (a *App) triggerRefresh() {
-	select {
-	case a.refreshCh <- struct{}{}:
-	default:
-	}
-}
+func (a *App) triggerRefresh() { signal(a.refreshCh) }
 
 // forceRefresh asks the poll loop to fetch now, waking parked drives; the only override of standby_aware.
-func (a *App) forceRefresh() {
+func (a *App) forceRefresh() { signal(a.wakeCh) }
+
+// signal sends without blocking; a request already pending covers this one.
+func signal(ch chan struct{}) {
 	select {
-	case a.wakeCh <- struct{}{}:
+	case ch <- struct{}{}:
 	default:
 	}
 }

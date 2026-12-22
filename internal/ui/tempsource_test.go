@@ -3,7 +3,6 @@
 package ui
 
 import (
-	"encoding/json"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,12 +13,7 @@ import (
 // sctReport is an ATA report whose SCT history table is the given JSON array.
 func sctReport(t *testing.T, table string) *smart.Report {
 	t.Helper()
-	var r smart.Report
-	raw := `{"temperature":{"current":31},"ata_sct_temperature_history":{"table":` + table + `}}`
-	if err := json.Unmarshal([]byte(raw), &r); err != nil {
-		t.Fatal(err)
-	}
-	return &r
+	return decodeReport(t, `{"temperature":{"current":31},"ata_sct_temperature_history":{"table":`+table+`}}`)
 }
 
 // TestTempChartReadsTheCurrentTemperature: the SCT log lags by its logging

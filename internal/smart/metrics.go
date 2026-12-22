@@ -28,17 +28,20 @@ func LeadingInt(s string) (int64, bool) {
 	return n, true
 }
 
-// attrRaw returns the raw value of ATA attribute id, preferring the
-// pre-formatted string over the numeric field.
+// rawCount is the raw value, preferring the pre-formatted string over the numeric field.
+func (a *ATAAttribute) rawCount() int64 {
+	if n, ok := LeadingInt(a.Raw.String); ok {
+		return n
+	}
+	return a.Raw.Value
+}
+
+// attrRaw returns the raw value of ATA attribute id.
 func (r *Report) attrRaw(id int) (int64, bool) {
 	for _, a := range r.Attributes() {
-		if a.ID != id {
-			continue
+		if a.ID == id {
+			return a.rawCount(), true
 		}
-		if n, ok := LeadingInt(a.Raw.String); ok {
-			return n, true
-		}
-		return a.Raw.Value, true
 	}
 	return 0, false
 }
@@ -346,10 +349,7 @@ func (a *ATAAttribute) DataBytes() (int64, bool) {
 	if !ok {
 		return 0, false
 	}
-	n, ok := LeadingInt(a.Raw.String)
-	if !ok {
-		n = a.Raw.Value
-	}
+	n := a.rawCount()
 	if n < 0 || n > math.MaxInt64/unit {
 		return 0, false
 	}

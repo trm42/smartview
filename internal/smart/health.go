@@ -40,12 +40,8 @@ func (r *Report) Overall() Severity {
 	}
 	worst := SeverityOK
 	if r.HasNVMeHealth() {
-		if r.NVMeHealth.CriticalWarning != 0 {
-			return SeverityFailing
-		}
-		if r.NVMeHealth.MediaErrors > 0 {
-			worst = SeverityCaution
-		}
+		worst = max(CriticalWarningSeverity(r.NVMeHealth.CriticalWarning),
+			MediaErrorSeverity(r.NVMeHealth.MediaErrors))
 	}
 	worst = max(worst, r.wearSeverity())
 	for _, a := range r.Attributes() {
@@ -128,6 +124,22 @@ func (a *ATAAttribute) Severity() Severity {
 		if a.Flags.Prefailure {
 			return SeverityFailing
 		}
+		return SeverityCaution
+	}
+	return SeverityOK
+}
+
+// CriticalWarningSeverity grades the NVMe critical-warning byte: any bit set is failing.
+func CriticalWarningSeverity(warning int) Severity {
+	if warning != 0 {
+		return SeverityFailing
+	}
+	return SeverityOK
+}
+
+// MediaErrorSeverity grades the NVMe media-error count.
+func MediaErrorSeverity(count int) Severity {
+	if count > 0 {
 		return SeverityCaution
 	}
 	return SeverityOK

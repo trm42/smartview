@@ -175,14 +175,9 @@ func drawChart(t *testing.T, p tview.Primitive, w, h int) []string {
 	p.SetRect(0, 0, w, h)
 	p.Draw(screen)
 	screen.Show()
-	cells, cw, _ := screen.GetContents()
-	rows := make([]string, h)
-	for y := range h {
-		var b strings.Builder
-		for x := range cw {
-			b.WriteRune(cells[y*cw+x].Runes[0])
-		}
-		rows[y] = strings.TrimRight(b.String(), " ")
+	rows := screenText(screen)
+	for i, r := range rows {
+		rows[i] = strings.TrimRight(r, " ")
 	}
 	return rows
 }

@@ -19,14 +19,8 @@ var (
 	// fixtureReports is sorted by filename so fixtureScan is stable.
 	fixtureReports []*Report
 	fixtureByName  map[string]*Report
-	fixtureFarms   []fixtureFarmEntry
+	fixtureFarms   []*FARM
 )
-
-// fixtureFarmEntry pairs a standalone FARM fixture with its page-1 serial.
-type fixtureFarmEntry struct {
-	serial string
-	farm   *FARM
-}
 
 // UseFixtures loads every *.json in dir as a full Report or standalone FARM log, failing
 // eagerly on bad input.
@@ -47,7 +41,7 @@ func UseFixtures(dir string) error {
 
 	byName := make(map[string]*Report)
 	var reports []*Report
-	var farms []fixtureFarmEntry
+	var farms []*FARM
 
 	for _, f := range files {
 		data, err := os.ReadFile(f)
@@ -75,11 +69,9 @@ func UseFixtures(dir string) error {
 			if err := json.Unmarshal(data, &wrapper); err != nil {
 				return fmt.Errorf("parse FARM fixture %s: %w", f, err)
 			}
-			fe := fixtureFarmEntry{farm: wrapper.FARM}
 			if wrapper.FARM != nil {
-				fe.serial = wrapper.FARM.DriveInfo.Serial
+				farms = append(farms, wrapper.FARM)
 			}
-			farms = append(farms, fe)
 			continue
 		}
 
@@ -133,9 +125,10 @@ func fixtureFarm(name string) (*FARM, error) {
 	if !rep.SupportsFARM() {
 		return nil, nil
 	}
-	for _, fe := range fixtureFarms {
-		if fe.serial != "" && (rep.SerialNumber == fe.serial || strings.HasPrefix(rep.SerialNumber, fe.serial+"-")) {
-			return supportedFarm(fe.farm), nil
+	for _, farm := range fixtureFarms {
+		serial := farm.DriveInfo.Serial
+		if serial != "" && (rep.SerialNumber == serial || strings.HasPrefix(rep.SerialNumber, serial+"-")) {
+			return supportedFarm(farm), nil
 		}
 	}
 	return nil, nil

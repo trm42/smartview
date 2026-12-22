@@ -218,10 +218,7 @@ func writeFarmEnvironment(b *strings.Builder, f *smart.FARM) {
 // writeFarmWorkload renders lifetime command and data-transfer totals.
 func writeFarmWorkload(b *strings.Builder, f *smart.FARM) {
 	w := f.Workload
-	sectorBytes := f.DriveInfo.LogicalSectorB
-	if sectorBytes == 0 {
-		sectorBytes = 512
-	}
+	sectorBytes := f.SectorBytes()
 	farmRow(b, "Read cmds", fmt.Sprintf("%d  (%d random)", w.TotalReadCommands, w.RandomReads))
 	farmRow(b, "Write cmds", fmt.Sprintf("%d  (%d random)", w.TotalWriteCommands, w.RandomWrites))
 	farmRow(b, "Data read", humanBytes(w.LogicalSectorsRead*sectorBytes))

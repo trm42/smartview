@@ -80,17 +80,21 @@ func barGlyphs(filled, width int) (full, empty string) {
 	return strings.Repeat("█", filled), strings.Repeat("░", width-filled)
 }
 
+// pctCells is the bar for pct, tinted by sev.
+func pctCells(pct int, sev smart.Severity) string {
+	full, empty := barGlyphs((clampPct(pct)*pctBarWidth+50)/100, pctBarWidth)
+	return sevText(sev, full+empty)
+}
+
 // pctBar renders a percentage as a severity-coloured bar plus the value; a fuller bar is healthier.
 func pctBar(pct int, sev smart.Severity) string {
-	full, empty := barGlyphs((clampPct(pct)*pctBarWidth+50)/100, pctBarWidth)
-	return fmt.Sprintf("%s %d%%", sevText(sev, full+empty), pct)
+	return fmt.Sprintf("%s %d%%", pctCells(pct, sev), pct)
 }
 
 // pctBarUsed renders a consumed percentage: the bar drains while the number stays "used".
 func pctBarUsed(pct int, sev smart.Severity) string {
 	used := clampPct(pct)
-	full, empty := barGlyphs(((100-used)*pctBarWidth+50)/100, pctBarWidth)
-	return fmt.Sprintf("%s %d%%", sevText(sev, full+empty), used)
+	return fmt.Sprintf("%s %d%%", pctCells(100-used, sev), used)
 }
 
 // tempSeverity grades a temperature for display colouring only; health never derives from it.
@@ -325,10 +329,10 @@ func splitAtWidth(s string, col int) (head, tail string) {
 	total := tview.TaggedStringWidth(s)
 	for i := range s {
 		w := tview.TaggedStringWidth(s[:i])
-		if w+tview.TaggedStringWidth(s[i:]) != total {
-			continue // the cut falls inside a tag
+		if w < col {
+			continue
 		}
-		if w >= col {
+		if w+tview.TaggedStringWidth(s[i:]) == total { // else the cut falls inside a tag
 			return s[:i], s[i:]
 		}
 	}

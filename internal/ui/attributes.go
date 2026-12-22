@@ -405,9 +405,7 @@ func (v *nvmeAttributesView) refresh(r *smart.Report, _ []float64) {
 	row, _ := v.table.GetSelection()
 	v.setRows(r)
 	row = min(max(row, 1), len(v.rows))
-	if len(v.rows) > 0 {
-		v.table.Select(row, 0)
-	}
+	v.table.Select(row, 0)
 	v.setFooter(row)
 }
 
@@ -441,14 +439,7 @@ func nvmeRows(r *smart.Report) []attrKV {
 	h := r.NVMeHealth
 	var rows []attrKV
 	add := func(k, v string, sev smart.Severity) { rows = append(rows, attrKV{k, v, sev}) }
-	sevIf := func(set bool, s smart.Severity) smart.Severity {
-		if set {
-			return s
-		}
-		return smart.SeverityOK
-	}
-
-	add("Critical warning", fmt.Sprintf("0x%02x", h.CriticalWarning), sevIf(h.CriticalWarning != 0, smart.SeverityFailing))
+	add("Critical warning", fmt.Sprintf("0x%02x", h.CriticalWarning), smart.CriticalWarningSeverity(h.CriticalWarning))
 	// Graded through the accessors and graders the gauges and Overall use.
 	if pct, src, ok := r.LifeUsedPercent(); ok && src == smart.WearHealthLog {
 		add("Percentage used", fmt.Sprintf("%d%%", pct), smart.PctUsedSeverity(pct))
@@ -459,7 +450,7 @@ func nvmeRows(r *smart.Report) []attrKV {
 	if h.AvailableSpareThreshold != nil {
 		add("Spare threshold", fmt.Sprintf("%d%%", *h.AvailableSpareThreshold), smart.SeverityOK)
 	}
-	add("Media errors", fmt.Sprintf("%d", h.MediaErrors), sevIf(h.MediaErrors > 0, smart.SeverityCaution))
+	add("Media errors", fmt.Sprintf("%d", h.MediaErrors), smart.MediaErrorSeverity(h.MediaErrors))
 	add("Error log entries", fmt.Sprintf("%d", h.NumErrLogEntries), smart.SeverityOK)
 	add("Power-on", humanDuration(h.PowerOnHours), smart.SeverityOK)
 	add("Power cycles", fmt.Sprintf("%d", h.PowerCycles), smart.SeverityOK)

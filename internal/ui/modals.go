@@ -66,13 +66,10 @@ func (l *modalLayer) MouseHandler() func(tview.MouseAction, *tcell.EventMouse, f
 func (a *App) popModal() {
 	a.inModal = false
 	a.rootPages.RemovePage(pageModal)
-	switch {
-	case a.fleetMode:
+	if a.fleetMode {
 		a.app.SetFocus(a.fleet.table)
-	case a.modalFromList && !a.narrow: // narrow has no list on-tree
-		a.app.SetFocus(a.list)
-	default:
-		a.app.SetFocus(a.detail.content())
+	} else {
+		a.focusPane(a.modalFromList)
 	}
 	a.refreshChrome()
 	if len(a.pendingNotices) > 0 {

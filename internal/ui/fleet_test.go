@@ -57,12 +57,12 @@ func TestFleetMeasuresItsTableOnTheFirstVisibleFrame(t *testing.T) {
 		"/dev/sda": {
 			Device:      smart.Device{Name: "/dev/sda", Protocol: "ATA"},
 			ModelName:   "ST22000NT001-3LS101",
-			Temperature: &smart.Temperature{Current: ptr(37)},
+			Temperature: &smart.Temperature{Current: new(37)},
 		},
 		"/dev/sdb": {
 			Device:      smart.Device{Name: "/dev/sdb", Protocol: "ATA"},
 			ModelName:   "Samsung SSD 850 EVO",
-			Temperature: &smart.Temperature{Current: ptr(29)},
+			Temperature: &smart.Temperature{Current: new(29)},
 		},
 	}
 	go a.app.QueueUpdateDraw(func() { a.toggleFleet() })
@@ -100,7 +100,3 @@ func TestFleetEmptySerialIsADash(t *testing.T) {
 		t.Errorf("serial cell = %q, want the dash placeholder %q", got, dash)
 	}
 }
-
-// ptr is the one-liner the sparse schema needs: nearly every reading is a
-// pointer so "absent" and "reported as zero" stay distinguishable.
-func ptr[T any](v T) *T { return &v }
