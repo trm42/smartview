@@ -362,8 +362,10 @@ func decodeReading(a smart.ATAAttribute) string {
 	switch a.ID {
 	case 9, 240: // power-on hours, head flying hours
 		return humanDuration(int(n))
-	case 241, 242: // total LBAs written / read
-		return humanBytes(smart.AttrLBABytes(n))
+	case 241, 242: // host data written / read
+		if b, ok := a.DataBytes(); ok {
+			return humanBytes(b)
+		}
 	case 190, 194: // airflow / drive temperature
 		return fmt.Sprintf("%d°C", n)
 	}

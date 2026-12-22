@@ -144,7 +144,10 @@ overridable with `--config PATH`. Five settings: `theme`, `refresh_interval`,
 - **`Save` renders a commented template, not `toml.Encoder`**, which emits no
   comments and would strip the header off a hand-written file on the first save
   from the modal. Every interpolated value is a bool or validated against a
-  closed set, so the output cannot be invalid TOML. The write is temp+rename.
+  closed set, so the output cannot be invalid TOML. The write is temp+rename,
+  and `inheritOwner` gives the new file the old one's mode and owner (or the
+  nearest existing directory's), or a save under `sudo` would leave a root-owned
+  config the user can no longer start with.
 - **The Settings modal is a list, not a tview Form's default.** `↑`/`↓` move
   between settings (clamped, the rule `stepTab` follows) and `⏎`/`→` activate
   the focused one — a checkbox toggles, a chooser opens. Three tview facts make
@@ -222,7 +225,9 @@ goroutine (`setNarrow` in app.go is the pattern).
   non-zero (e.g. 4) on a perfectly healthy drive. `smart.run()` returns stdout
   *alongside* the error; `Info`/`Scan` parse the JSON regardless of exit code.
   Never gate parsing on the exit code. Real failures surface via
-  `smartctl.messages` (`Report.FatalMessage`).
+  `smartctl.messages` (`Report.FatalMessage`). The self-test commands are the
+  exception: smartctl prints an ATA refusal as plain text that `-j` drops, so
+  `runSelfTestCommand` also fails on exit bits 0–2.
 - **A context deadline does not bound `run` on its own.** `cmd.Output()` waits
   for the stdout pipe to close and `CommandContext` signals only the direct
   child, so a descendant still holding that pipe outlives the cancel; `run`
@@ -291,7 +296,9 @@ goroutine (`setNarrow` in app.go is the pattern).
   `ErrorCounts` fields are pointers and a comparison that shows 0 for an
   absent counter is a bug. `DataWritten` also returns its `WriteSource`: only
   ATA attribute 241 has vendor-defined units, so it is flagged `Approximate()`
-  and the UI marks it `~` with a legend caveat. Put new shared readings here —
+  and the UI marks it `~` with a legend caveat. `ATAAttribute.DataBytes` takes
+  the unit from smartctl's attribute name (`_32MiB`, `_GiB`, `LBAs`…) and
+  reports absent when the name states none. Put new shared readings here —
   they get fixture-backed tests against real captured drive JSON, which
   rendering code only reaches indirectly. Rendering code must then consume
   what the accessor resolved rather than re-resolving it: `smart.SpareSeverity`
@@ -389,8 +396,8 @@ goroutine (`setNarrow` in app.go is the pattern).
   to overlay the arrows from the widget's own scroll metrics. Make a new
   scrollable tab body one of these wrappers rather than a bare TextView/Table/
   List, and keep it focusable so the focused-content keys reach it.
-- **Escape drive-controlled strings before rendering** (`esc()`/`tview.Escape`
-  in `format.go`). SMART identity and log free-text — model/family/serial/
+- **Escape drive-controlled strings before rendering** (`esc()` in `format.go`,
+  never bare `tview.Escape`, which leaves URL tags such as `[:::a/b]` live). SMART identity and log free-text — model/family/serial/
   firmware, form factor, SATA/link-speed strings, the smartctl fatal message,
   self-test/error-log strings, SATA PHY-counter and ATA attribute names, raw
   attribute values, FARM recording type — is device-controlled (writable via
@@ -403,7 +410,7 @@ goroutine (`setNarrow` in app.go is the pattern).
   enumerated/formatted values don't need it.
 - **Health/severity** lives in `smart/health.go`. ATA pre-fail vs old-age comes
   from the authoritative `flags.prefailure` bit, not attribute-name heuristics.
-  `Overall()` also reads the drive's own error logs and newest finished self-test (`logSeverity`): an
+  `Overall()` also reads the drive's own error logs and newest finished self-test, ATA or NVMe (`logSeverity`): an
   uncorrectable read is logged without necessarily moving any normalized value,
   so a drive could otherwise present every attribute in range and still have a
   populated error log. NVMe `num_err_log_entries` is deliberately excluded — it
@@ -609,6 +616,8 @@ goroutine (`setNarrow` in app.go is the pattern).
   `renderRail` wherever `populateList`/`showSelected` repaint the list, and
   `stepDrive` on `KeyUp`/`KeyDown` in `onKey`, since no list is on screen to
   receive them. `layout_test.go` exercises both widths on a simulation screen.
+  `railWindow` keeps the selected drive and the counts on the rail when the
+  drives outgrow it, stating how many are hidden at each edge.
   The rule cuts the other way too: the rail's `▲ N` / `◌ N` counts were the only
   answer to "is anything wrong?" that did not require reading every row, and the
   layout with 460 more columns had none — the wide list carries them in its box

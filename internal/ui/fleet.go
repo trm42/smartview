@@ -117,10 +117,11 @@ func (v *fleetView) syncWidth() bool {
 
 // refresh applies the latest poll; called even when hidden so the view is current on open.
 func (v *fleetView) refresh(devices []smart.Device, reports map[string]*smart.Report,
-	history map[string][]float64, asleep, unreadable map[string]bool) {
+	history map[string][]float64, asleep, unreadable map[string]bool, readErrs map[string]error) {
 	rows := make([]fleetRow, 0, len(devices))
 	for _, d := range devices {
-		row := fleetRow{dev: d, rep: reports[d.Name], asleep: asleep[d.Name], unreadable: unreadable[d.Name]}
+		row := fleetRow{dev: d, rep: reports[d.Name], asleep: asleep[d.Name], unreadable: unreadable[d.Name],
+			failed: readErrs[d.Name] != nil}
 		if row.rep != nil {
 			row.series, row.onDeviceLog = row.rep.TempHistory(history[d.Name])
 		}
@@ -329,6 +330,8 @@ func (v *fleetView) setRow(rowIdx int, row fleetRow, secCells []fleetCell) {
 		waiting := "scanning…"
 		if row.asleep {
 			waiting = "asleep"
+		} else if row.failed {
+			waiting = cautionTag() + unreadableGlyph + "[-] read failed"
 		}
 		cells = []fleetCell{
 			{text: mutedTag() + "●[-] " + staleMarkup(row.asleep, row.unreadable) + esc(fleetDevice(row.dev)),

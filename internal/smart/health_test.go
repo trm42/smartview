@@ -115,6 +115,29 @@ func TestOverall(t *testing.T) {
 				{Status: SelfTestResult{String: "Completed: read failure", Passed: new(false)}},
 			}}},
 		}, SeverityOK},
+		// smartctl omits "passed" for a fatal error, so the string has to grade it.
+		{"ata newest self-test fatal", Report{
+			Device: Device{Protocol: "ATA"}, SmartStatus: &SmartStatus{Passed: true},
+			ATASelfTestLog: &ATASelfTestLog{Extended: &ATASelfTestTable{Table: []ATASelfTestEntry{
+				{Status: SelfTestResult{String: "Aborted by host"}},
+				{Status: SelfTestResult{String: "Fatal or unknown error"}},
+				{Status: SelfTestResult{String: "Completed without error", Passed: new(true)}},
+			}}},
+		}, SeverityCaution},
+		{"nvme newest self-test failed", Report{
+			Device: Device{Protocol: "NVMe"}, SmartStatus: &SmartStatus{Passed: true},
+			NVMeSelfTestLog: &NVMeSelfTestLog{Table: []NVMeSelfTestEntry{
+				{SelfTestResult: StringValue{Value: 8, String: "Aborted: unknown reason"}},
+				{SelfTestResult: StringValue{Value: 7, String: "Completed: failed segments"}},
+			}},
+		}, SeverityCaution},
+		{"nvme failure superseded by a pass", Report{
+			Device: Device{Protocol: "NVMe"}, SmartStatus: &SmartStatus{Passed: true},
+			NVMeSelfTestLog: &NVMeSelfTestLog{Table: []NVMeSelfTestEntry{
+				{SelfTestResult: StringValue{String: "Completed without error"}},
+				{SelfTestResult: StringValue{Value: 7, String: "Completed: failed segments"}},
+			}},
+		}, SeverityOK},
 		// NVMe error-log entries accumulate benignly and must not grade the drive.
 		{"nvme error log entries do not alarm", Report{
 			Device: Device{Protocol: "NVMe"}, SmartStatus: &SmartStatus{Passed: true},

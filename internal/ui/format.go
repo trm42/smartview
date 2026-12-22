@@ -14,8 +14,9 @@ import (
 )
 
 // esc escapes drive-controlled text for markup sinks and folds control characters to spaces, so a hostile drive cannot inject tags or forge rows.
+// tview.Escape misses URL tags ("[:::x/y]"), so each "[" is instead followed by an empty tag, which no tag can span.
 func esc(s string) string {
-	return tview.Escape(stripControl(s))
+	return strings.ReplaceAll(stripControl(s), "[", "[[::]")
 }
 
 // stripControl replaces C0, DEL and C1 controls with a space.

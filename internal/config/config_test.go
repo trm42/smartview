@@ -307,3 +307,50 @@ func TestValidateFlagsTheThemeErrorForTheCaller(t *testing.T) {
 		t.Errorf("interval error %v matches ErrUnknownTheme; main would append the theme list to it", err)
 	}
 }
+
+// TestSaveKeepsTheFileMode: the rename must not tighten a mode the user chose.
+func TestSaveKeepsTheFileMode(t *testing.T) {
+	path := writeFile(t, "")
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(path, Default()); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fi.Mode().Perm(); got != 0o644 {
+		t.Errorf("file mode = %o, want 644", got)
+	}
+}
+
+// TestSaveInheritsTheOwner: under sudo a new config belongs to whoever owns the directory above
+// it. Only root can chown, so a plain run checks just the resolved owner.
+func TestSaveInheritsTheOwner(t *testing.T) {
+	base := t.TempDir()
+	uid := os.Getuid()
+	if uid == 0 {
+		uid = 12345
+		if err := os.Chown(base, uid, uid); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := filepath.Join(base, "a", "b", "config.toml")
+	own, err := inheritOwner(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if own.uid != uid || own.mode != 0o600 {
+		t.Errorf("inheritOwner = %+v, want uid %d and mode 600", own, uid)
+	}
+	if err := Save(path, Default()); err != nil {
+		t.Fatal(err)
+	}
+	for p := path; p != base; p = filepath.Dir(p) {
+		if got, err := inheritOwner(p); err != nil || got.uid != uid {
+			t.Errorf("%s is owned by %d (%v), want %d", p, got.uid, err, uid)
+		}
+	}
+}

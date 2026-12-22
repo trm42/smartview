@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 
 	"github.com/trm42/smartview/internal/smart"
 )
@@ -98,5 +99,41 @@ func TestRailSelectionFollowsTheArrows(t *testing.T) {
 	drawn := strings.Join(onLoop(t, a, func() []string { return screenText(screen) }), "\n")
 	if !strings.Contains(drawn, railMarker) {
 		t.Errorf("no selection marker on the drawn rail:\n%s", drawn)
+	}
+}
+
+// TestRailKeepsTheSelectionAndCountsOnScreen: with more drives than fit, the rail windows
+// around the selection and says how many it hides.
+func TestRailKeepsTheSelectionAndCountsOnScreen(t *testing.T) {
+	a, screen := newSimApp(t, 80, 30)
+	runSim(t, a, screen)
+	const drives = 26
+	for _, cur := range []int{0, 13, drives - 1} {
+		row := onLoop(t, a, func() string {
+			a.devices = nil
+			for i := range drives {
+				a.devices = append(a.devices, smart.Device{Name: "/dev/sd" + string(rune('a'+i))})
+			}
+			a.asleep["/dev/sdb"] = true
+			a.populateList()
+			a.list.SetCurrentItem(cur)
+			return a.rail.GetText(true)
+		})
+		if got, want := railSelection(t, row), "sd"+string(rune('a'+cur)); got != want {
+			t.Errorf("selection %d: marker sits on %q, want %q", cur, got, want)
+		}
+		if w := tview.TaggedStringWidth(row); w > 80-2*uiGutter {
+			t.Errorf("selection %d: rail is %d cells wide: %q", cur, w, row)
+		}
+		if !strings.Contains(row, standbyGlyph+" 1") {
+			t.Errorf("selection %d: standby count is missing: %q", cur, row)
+		}
+		if left, right := strings.Contains(row, "‹"), strings.Contains(row, "›"); left != (cur > 0) || right != (cur < drives-1) {
+			t.Errorf("selection %d: hidden-drive marks left=%v right=%v: %q", cur, left, right, row)
+		}
+		drawn := strings.Join(onLoop(t, a, func() []string { return screenText(screen) }), "\n")
+		if !strings.Contains(drawn, railMarker) || !strings.Contains(drawn, standbyGlyph+" 1") {
+			t.Errorf("selection %d: marker or count not drawn:\n%s", cur, drawn)
+		}
 	}
 }

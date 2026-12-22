@@ -13,15 +13,19 @@ import (
 )
 
 func TestDecodeReading(t *testing.T) {
-	mk := func(id int, raw string) smart.ATAAttribute {
-		return smart.ATAAttribute{ID: id, Raw: smart.ATARaw{String: raw}}
+	named := func(id int, name, raw string) smart.ATAAttribute {
+		return smart.ATAAttribute{ID: id, Name: name, Raw: smart.ATARaw{String: raw}}
 	}
+	mk := func(id int, raw string) smart.ATAAttribute { return named(id, "", raw) }
 	cases := []struct {
 		a    smart.ATAAttribute
 		want string
 	}{
-		{mk(241, "30003645387"), "15.4 TB"}, // LBAs * 512
-		{mk(9, "9438"), "1 y 28 d"},         // power-on hours
+		{named(241, "Total_LBAs_Written", "30003645387"), "15.4 TB"},
+		{named(241, "Host_Writes_32MiB", "300000"), "10.1 TB"},
+		{named(242, "Lifetime_Reads_GiB", "1000"), "1.1 TB"},
+		{named(241, "Host_Writes", "300000"), "300000"}, // no unit stated -> raw passthrough
+		{mk(9, "9438"), "1 y 28 d"},                     // power-on hours
 		{mk(240, "9201 (189 58 0)"), "1 y 18 d"},
 		{mk(194, "37 (0 21 0 0 0)"), "37°C"},
 		{mk(4, "15"), "15"},     // undecoded -> raw passthrough

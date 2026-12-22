@@ -3,6 +3,7 @@
 package smart
 
 import (
+	"iter"
 	"slices"
 	"strings"
 )
@@ -68,15 +69,44 @@ func (r *Report) logSeverity() Severity {
 	return SeverityOK
 }
 
-// lastSelfTestFailed reports whether the newest finished ATA self-test failed; a later pass clears it.
+// lastSelfTestFailed reports whether the newest finished self-test failed; a later pass clears it.
 func (r *Report) lastSelfTestFailed() bool {
-	tbl, _ := r.ATASelfTests()
-	for _, e := range tbl {
-		if e.Status.Passed != nil {
-			return !*e.Status.Passed
+	for v := range r.selfTestVerdicts() {
+		if v != SelfTestNeutral {
+			return v == SelfTestFailed
 		}
 	}
 	return false
+}
+
+// selfTestVerdicts yields the logged self-test outcomes of either protocol, newest first.
+func (r *Report) selfTestVerdicts() iter.Seq[SelfTestVerdict] {
+	return func(yield func(SelfTestVerdict) bool) {
+		if r.NVMeSelfTestLog != nil {
+			for _, e := range r.NVMeSelfTestLog.Table {
+				if !yield(SelfTestOutcome(e.SelfTestResult.String)) {
+					return
+				}
+			}
+		}
+		tbl, _ := r.ATASelfTests()
+		for _, e := range tbl {
+			if !yield(e.Status.verdict()) {
+				return
+			}
+		}
+	}
+}
+
+// verdict prefers smartctl's own flag, which it omits for aborted runs and for a fatal error.
+func (s SelfTestResult) verdict() SelfTestVerdict {
+	switch {
+	case s.Passed == nil:
+		return SelfTestOutcome(s.String)
+	case *s.Passed:
+		return SelfTestPassed
+	}
+	return SelfTestFailed
 }
 
 // HasThreshold reports whether the attribute carries a threshold; 0 means none.

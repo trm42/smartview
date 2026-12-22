@@ -5,6 +5,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -152,5 +153,65 @@ func TestFetchAllPassesOnePolicyToBothCalls(t *testing.T) {
 				t.Errorf("policies: info %v, farm %v; want %v for both", info, farm, want)
 			}
 		})
+	}
+}
+
+// TestFirstReadFailureIsShown: a drive that never answered must say so rather than look like it is loading.
+func TestFirstReadFailureIsShown(t *testing.T) {
+	a, _ := newSimApp(t, 120, 40)
+	d := smart.Device{Name: "/dev/sdb", Type: "sat"}
+	a.devices = []smart.Device{d}
+	a.populateList()
+	a.applyPoll(map[string]pollResult{d.Name: {err: fmt.Errorf("run smartctl: %w", context.DeadlineExceeded)}})
+
+	if _, sec := a.listRow(d); !strings.Contains(sec, "read failed") {
+		t.Errorf("list row = %q, want the failure", sec)
+	}
+	if got := a.list.GetTitle(); !strings.Contains(got, staleGlyph+" 1") {
+		t.Errorf("list title %q does not count the failure", got)
+	}
+	if got := a.detail.placeholder; !strings.Contains(got, "did not respond within") {
+		t.Errorf("detail = %q, want the reason", got)
+	}
+	if got := fleetTableText(a.fleet); !strings.Contains(got, "read failed") {
+		t.Errorf("fleet = %q, want the failure", got)
+	}
+
+	a.applyPoll(map[string]pollResult{d.Name: {rep: healthyReport(d.Name)}})
+	if got := surfaces(a, d); strings.Contains(got, staleGlyph) || strings.Contains(got, "read failed") {
+		t.Errorf("the failure outlived a good read: %q", got)
+	}
+}
+
+// TestFetchDeviceKeepsTheReason: the error is what the first-failure text reports.
+func TestFetchDeviceKeepsTheReason(t *testing.T) {
+	want := errors.New("wedged")
+	got := fetchDevice(t.Context(), smart.Device{Name: "/dev/sda"}, smart.WakeDrive, fetchers{
+		info: func(context.Context, smart.Device, smart.PowerPolicy) (*smart.Report, error) { return nil, want },
+	})
+	if !errors.Is(got.err, want) {
+		t.Errorf("err = %v, want %v", got.err, want)
+	}
+}
+
+// TestMissedFarmFetchKeepsTheTab: one failed FARM read must not rebuild the tabs, but another drive's log must not carry over.
+func TestMissedFarmFetchKeepsTheTab(t *testing.T) {
+	a, _ := newSimApp(t, 120, 40)
+	const dev = "/dev/sda"
+	first := farmCapable(dev)
+	first.SerialNumber, first.FARM = "EXAMPLE-1", &smart.FARM{Supported: true}
+	missed := farmCapable(dev)
+	missed.SerialNumber = "EXAMPLE-1"
+	swapped := farmCapable(dev)
+	swapped.SerialNumber = "EXAMPLE-2"
+
+	a.applyResults(map[string]pollResult{dev: {rep: first}})
+	a.applyResults(map[string]pollResult{dev: {rep: missed}})
+	if !a.reports[dev].HasFARM() {
+		t.Error("a missed fetch dropped the FARM log")
+	}
+	a.applyResults(map[string]pollResult{dev: {rep: swapped}})
+	if a.reports[dev].HasFARM() {
+		t.Error("a different drive inherited the FARM log")
 	}
 }

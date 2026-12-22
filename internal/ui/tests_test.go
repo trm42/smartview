@@ -293,3 +293,22 @@ func TestRunningViewNilStartedAction(t *testing.T) {
 		t.Errorf("startedType with no callback = %q, want \"\"", got)
 	}
 }
+
+// TestStartedTypeFollowsTheShownDrive: the list index is still the old drive's while the changed-func renders.
+func TestStartedTypeFollowsTheShownDrive(t *testing.T) {
+	a, _ := newSimApp(t, 120, 40)
+	a.devices = []smart.Device{{Name: "/dev/sda"}, {Name: "/dev/sdb"}}
+	a.populateList()
+	a.startedTests["/dev/sda"] = startedTest{typ: smart.SelfTestLong}
+	a.startedTests["/dev/sdb"] = startedTest{typ: smart.SelfTestShort}
+
+	var during smart.SelfTestType
+	a.list.SetChangedFunc(func(i int, _, _ string, _ rune) {
+		a.showDevice(i)
+		during = a.selfTestStarted()
+	})
+	a.stepDrive(1)
+	if during != smart.SelfTestShort {
+		t.Errorf("type while switching to sdb = %q, want %q", during, smart.SelfTestShort)
+	}
+}

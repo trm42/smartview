@@ -40,6 +40,7 @@ type App struct {
 	rail   *inertTextView
 	body   *tview.Flex
 	narrow bool
+	width  int // terminal columns at the last draw; 0 before the first
 
 	interval   time.Duration
 	themeName  string
@@ -68,6 +69,10 @@ type App struct {
 	asleep     map[string]bool
 	unreadable map[string]bool
 	lastRead   map[string]time.Time
+	// readErrs: why a drive with no report at all could not be read.
+	readErrs map[string]error
+	// shownDevice names the drive the detail pane is rendering.
+	shownDevice string
 	// startedTests is the self-test type smartview started per device; drives never report it. Aged out in observeSelfTest.
 	startedTests map[string]startedTest
 	// sharedModels marks model names more than one drive reports; rebuilt with the list.
@@ -109,6 +114,7 @@ func New(cfg config.Config, save func(config.Config) error) *App {
 		asleep:       map[string]bool{},
 		unreadable:   map[string]bool{},
 		lastRead:     map[string]time.Time{},
+		readErrs:     map[string]error{},
 		startedTests: map[string]startedTest{},
 	}
 	a.standbyAware.Store(cfg.StandbyAware)
@@ -176,6 +182,10 @@ func (a *App) build() {
 		screen.SetStyle(ground)
 		screen.Fill(' ', ground)
 		w, _ := screen.Size()
+		if w != a.width {
+			a.width = w
+			a.renderRail(a.list.GetCurrentItem())
+		}
 		a.setNarrow(w < narrowBreakpoint)
 		return false
 	})
@@ -251,8 +261,16 @@ func (a *App) stateCounts(before, after string) string {
 // asleepCount is how many of the current drives are spun down.
 func (a *App) asleepCount() int { return a.countDevices(a.asleep) }
 
-// unreadableCount is how many of the current drives show a reading their last read could not refresh.
-func (a *App) unreadableCount() int { return a.countDevices(a.unreadable) }
+// unreadableCount is how many of the current drives the last read failed on.
+func (a *App) unreadableCount() int {
+	n := a.countDevices(a.unreadable)
+	for _, d := range a.devices {
+		if a.readErrs[d.Name] != nil {
+			n++
+		}
+	}
+	return n
+}
 
 // countDevices is how many of the current drives are set in flags.
 func (a *App) countDevices(flags map[string]bool) int {
@@ -271,12 +289,14 @@ func (a *App) renderRail(cur int) {
 	if !a.narrow {
 		return
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "%sDrives[-] ", mutedTag())
+	entries := make([]string, len(a.devices))
 	for i, d := range a.devices {
 		name := railName(d)
 		// A drive with no report yet differs only in glyph and colour, never in spacing.
 		glyph, markColor, label := mutedTag()+"●[-]", activeTheme.Muted, mutedTag()+esc(name)+"[-]"
+		if a.readErrs[d.Name] != nil {
+			glyph, markColor = cautionTag()+unreadableGlyph+"[-]", activeTheme.Caution
+		}
 		if rep, ok := a.reports[d.Name]; ok {
 			glyph, label = reportGlyph(rep), esc(name)
 			if !noVerdict(rep) {
@@ -285,15 +305,56 @@ func (a *App) renderRail(cur int) {
 		}
 		if i == cur {
 			// The ▸ marker keeps the selection visible under mono.
-			fmt.Fprintf(&b, " %s▸%s %s[-:-:-]",
+			entries[i] = fmt.Sprintf(" %s▸%s %s[-:-:-]",
 				fgbgTag(markColor, activeTheme.SelectionBg), glyph, esc(name))
 			continue
 		}
-		fmt.Fprintf(&b, "  %s %s", glyph, label)
+		entries[i] = fmt.Sprintf("  %s %s", glyph, label)
 	}
+	head := mutedTag() + "Drives[-] "
 	// No room for per-drive stale or standby marks, so count them.
-	b.WriteString(a.stateCounts("  ", ""))
-	a.rail.SetText(b.String())
+	counts := a.stateCounts("  ", "")
+	if a.width > 0 {
+		room := a.width - 2*uiGutter - tview.TaggedStringWidth(head+counts)
+		entries = railWindow(entries, cur, room)
+	}
+	a.rail.SetText(head + strings.Join(entries, "") + counts)
+}
+
+// railWindow keeps the entries around cur that fit in room cells, replacing the rest with
+// a count at the edge they were cut from.
+func railWindow(entries []string, cur, room int) []string {
+	if tview.TaggedStringWidth(strings.Join(entries, "")) <= room || cur < 0 || cur >= len(entries) {
+		return entries
+	}
+	hidden := func(format string, n int) string {
+		if n == 0 {
+			return ""
+		}
+		return mutedTag() + fmt.Sprintf(format, n) + "[-]"
+	}
+	window := func(lo, hi int) []string {
+		out := append([]string{hidden(" ‹%d", lo)}, entries[lo:hi]...)
+		return append(out, hidden("  %d›", len(entries)-hi))
+	}
+	fits := func(lo, hi int) bool {
+		return lo >= 0 && hi <= len(entries) &&
+			tview.TaggedStringWidth(strings.Join(window(lo, hi), "")) <= room
+	}
+	lo, hi := cur, cur+1
+	for {
+		switch {
+		case fits(lo, hi+1):
+			hi++
+		case fits(lo-1, hi):
+			lo--
+		default:
+			return window(lo, hi)
+		}
+		if fits(lo-1, hi) {
+			lo--
+		}
+	}
 }
 
 // railName is the shortest identifying form of a device name (drops /dev/).
@@ -413,7 +474,7 @@ func (a *App) applyTheme(name string) {
 
 // refreshFleet re-renders the fleet table from the current per-drive state.
 func (a *App) refreshFleet() {
-	a.fleet.refresh(a.devices, a.reports, a.history, a.asleep, a.unreadable)
+	a.fleet.refresh(a.devices, a.reports, a.history, a.asleep, a.unreadable, a.readErrs)
 }
 
 // repaintAll re-applies the theme everywhere colour was baked in; the detail
@@ -451,6 +512,7 @@ func (a *App) showDevice(i int) {
 		return
 	}
 	dev := a.devices[i]
+	a.shownDevice = dev.Name
 	if rep, ok := a.reports[dev.Name]; ok {
 		a.detail.setNote(a.staleNote(dev.Name))
 		a.detail.update(rep, a.history[dev.Name])
@@ -462,7 +524,20 @@ func (a *App) showDevice(i int) {
 			"Press R to wake it and read, or turn off standby_aware in Settings.")
 		return
 	}
+	if err := a.readErrs[dev.Name]; err != nil {
+		a.detail.showPlaceholder("Could not read " + dev.Name + ".\n\n" + readErrText(err) +
+			"\n\nRetrying on every refresh; press r to retry now.")
+		return
+	}
 	a.detail.showPlaceholder("Loading " + dev.Name + " …")
+}
+
+// readErrText words a failed read, naming the timeout rather than the raw context error.
+func readErrText(err error) string {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Sprintf("smartctl did not respond within %s.", fetchTimeout)
+	}
+	return stripControl(err.Error())
 }
 
 // selectedDevice returns the currently highlighted device.
@@ -562,8 +637,11 @@ func (a *App) listRow(d smart.Device) (string, string) {
 	rep, ok := a.reports[d.Name]
 	if !ok {
 		sec := "scanning…"
-		if a.asleep[d.Name] {
+		switch {
+		case a.asleep[d.Name]:
 			sec = a.staleMark(d.Name) + "asleep · R to read"
+		case a.readErrs[d.Name] != nil:
+			sec = staleMarkup(false, true) + "read failed · r to retry"
 		}
 		return fmt.Sprintf("%s●[-] %s", mutedTag(), esc(shortName(d))), sec
 	}

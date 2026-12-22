@@ -333,8 +333,8 @@ func TestSplitAtWidth(t *testing.T) {
 		t.Errorf("tail = %q, want %q", tail, "Samsung")
 	}
 	// An escaped tag from a hostile drive is literal text, and the cut must not
-	// land inside the "[]" that keeps it inert.
-	escaped := tview.Escape("[red]X[-]") // renders as the 9 literal cells "[red]X[-]"
+	// land inside the empty tag that keeps it inert.
+	escaped := esc("[red]X[-]") // renders as the 9 literal cells "[red]X[-]"
 	head, tail = splitAtWidth(escaped+"tail", 4)
 	if head+tail != escaped+"tail" {
 		t.Errorf("split lost bytes: %q + %q", head, tail)

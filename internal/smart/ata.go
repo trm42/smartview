@@ -73,7 +73,7 @@ type ATASelfTestEntry struct {
 	LifetimeHours int            `json:"lifetime_hours"`
 }
 
-// SelfTestResult is a logged run's outcome; Passed is absent while the run is in progress.
+// SelfTestResult is a logged run's outcome; Passed is absent for an aborted, interrupted or fatally failed run.
 type SelfTestResult struct {
 	Value  int    `json:"value"`
 	String string `json:"string"`
