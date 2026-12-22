@@ -243,11 +243,13 @@ func TestTemperatureViewsUseDriveLimits(t *testing.T) {
 	if i < 0 || rows[i].sev != smart.SeverityOK || rows[i].v != "67°C, 43°C" {
 		t.Errorf("Sensors row not graded in band: %+v", rows)
 	}
-	if got, tinted := farmBoxText(writeFarmEnvironment, r), sevBold(smart.SeverityFailing, "67°C"); strings.Contains(got, tinted) {
+	want := &strings.Builder{}
+	farmRow(want, "Temp now", "67°C")
+	if got := farmBoxText(writeFarmEnvironment, r); !strings.Contains(got, want.String()) {
 		t.Errorf("FARM temperature tinted: %q", got)
 	}
-	if got := temperatureSection().cells(fleetRow{rep: r})[0].color; got == severityColor(smart.SeverityFailing) {
-		t.Error("fleet temperature graded Failing")
+	if got := temperatureSection().cells(fleetRow{rep: r})[0].color; got != attrTextColor(smart.SeverityOK) {
+		t.Errorf("fleet temperature colour = %v, want the in-band one", got)
 	}
 	if got := buildTempSparkline(r, []float64{66, 67}).(*rangeChart).color; got != activeTheme.BarHealthy {
 		t.Errorf("chart colour = %v, want BarHealthy", got)

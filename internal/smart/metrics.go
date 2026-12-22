@@ -3,7 +3,6 @@
 package smart
 
 import (
-	"cmp"
 	"slices"
 	"strings"
 )
@@ -159,11 +158,15 @@ func (r *Report) TempLimits() TempLimits {
 		}
 		return *p
 	}
-	t := r.Temperature
-	l := TempLimits{
-		Caution: limit(t.OpLimitMax),
-		Failing: cmp.Or(limit(t.CriticalLimitMax), limit(t.LimitMax)),
+	caution, failing := r.Temperature.OpLimitMax, r.Temperature.CriticalLimitMax
+	if r.IsATA() {
+		// smartctl may fill op_limit_max from SCT's recommended maximum, as low as 40 °C.
+		caution, failing = nil, r.Temperature.LimitMax
+		if v, ok := r.deviceStat("Specified Maximum Operating Temperature"); ok {
+			caution = new(int(v))
+		}
 	}
+	l := TempLimits{Caution: limit(caution), Failing: limit(failing)}
 	switch {
 	case l == TempLimits{}:
 		return defaultTempLimits

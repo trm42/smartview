@@ -105,7 +105,7 @@ type Temperature struct {
 	LifetimeMin   *int `json:"lifetime_min"`
 	LifetimeMax   *int `json:"lifetime_max"`
 
-	OpLimitMax       *int `json:"op_limit_max"`       // ATA recommended maximum, NVMe warning threshold
+	OpLimitMax       *int `json:"op_limit_max"`       // NVMe warning threshold; ambiguous on ATA, see TempLimits
 	LimitMax         *int `json:"limit_max"`          // ATA absolute maximum
 	CriticalLimitMax *int `json:"critical_limit_max"` // NVMe critical threshold
 }

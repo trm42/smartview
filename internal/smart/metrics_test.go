@@ -113,6 +113,21 @@ func TestTempLimits(t *testing.T) {
 	}
 }
 
+// TestTempLimitsIgnoreSCTRecommendation: smartctl fills op_limit_max from SCT's recommended
+// maximum when a drive has no Device Statistics, and that is no caution threshold.
+func TestTempLimitsIgnoreSCTRecommendation(t *testing.T) {
+	r := parseFixture(t, "smart-sda.json")
+	r.ATADeviceStatistics = nil
+	r.Temperature.OpLimitMax = new(40) // what this drive's SCT history recommends
+	if got, want := r.TempLimits(), (TempLimits{55, 60}); got != want {
+		t.Errorf("TempLimits = %+v, want %+v", got, want)
+	}
+	r.Temperature.LimitMax = nil
+	if got := r.TempLimits(); got != defaultTempLimits {
+		t.Errorf("without limit_max: TempLimits = %+v, want the defaults", got)
+	}
+}
+
 // TestTempLimitsSeverity: a reading at a limit already carries that limit's grade.
 func TestTempLimitsSeverity(t *testing.T) {
 	l := TempLimits{Caution: 84, Failing: 88}

@@ -303,12 +303,15 @@ goroutine (`setNarrow` in app.go is the pattern).
   a gauge (the NVMe health log) over a row (any fallback). `PctUsedSeverity`
   and `SpareSeverity` are the only wear graders: `Overall` grades the same
   readings through them, so no gauge, row or bar can disagree with the verdict.
-- **Temperature is graded by the drive's own limits.** `Report.TempLimits` reads
-  `op_limit_max` as Caution and `critical_limit_max` (NVMe) or `limit_max` (ATA)
-  as Failing, and only a drive reporting neither gets the hard-disk assumption
-  of 55/65 °C. Many ATA drives report one maximum in both fields, so Caution
-  then starts `tempLimitGap` below it. Every temperature sink grades through
-  `TempLimits.Severity`; it is colouring only, and `Overall` never reads it.
+- **Temperature is graded by the drive's own limits** (`Report.TempLimits`).
+  NVMe reads `op_limit_max` as Caution and `critical_limit_max` as Failing. ATA
+  reads Caution from Device Statistics and Failing from `limit_max`, never
+  `op_limit_max`: without that statistic smartctl fills it from the SCT
+  history's *recommended* maximum (40 on the Exos). Where both limits are the
+  same or one is missing, `tempLimitGap` separates them; a drive reporting
+  neither gets the hard-disk assumption of 55/65 °C. Every temperature sink
+  grades through `TempLimits.Severity`; it is colouring only, and `Overall`
+  never reads it.
 - **Capability-driven tabs** (detail.go). `allTabs` is the registry: one entry
   per tab pairing its id and title with the predicate that decides whether this
   drive has data for it, so adding a view is one entry plus a `buildTabView`
@@ -681,7 +684,7 @@ Seagate FARM logs). `smart_test.go` parses the original set in detail;
 failing on one it does not list. A FARM log pairs with its drive by serial in
 the dev loader, and a hand-crafted copy serialled `<serial>-TAG` shares its
 source's log (`TestFixtureFarmPairsBySerial`), plus hand-crafted variants: `smart-{sda,nvme}-errors.json`, copies of
-healthy drives under unique device names, populate the otherwise-empty error
+healthy drives under unique device names, populate the mostly empty error
 tables (the ATA one grades Caution from its error
 log alone, every attribute in range), and `smart-sdc-failing.json` is the only
 Failing drive in the set — a pre-fail attribute below threshold (Failing), a

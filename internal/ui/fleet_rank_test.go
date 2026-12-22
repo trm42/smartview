@@ -54,3 +54,18 @@ func TestFleetHealthSortsNoVerdictLast(t *testing.T) {
 		t.Errorf("no-verdict rank = (%v, true), want ok=false", val)
 	}
 }
+
+// TestTemperatureRankPutsTheWorstGradeFirst: a drive past its own limit outranks a hotter one within its limits.
+func TestTemperatureRankPutsTheWorstGradeFirst(t *testing.T) {
+	rank := temperatureSection().rank
+	hdd := &smart.Report{Device: smart.Device{Protocol: "ATA"}, Temperature: &smart.Temperature{Current: new(61), LimitMax: new(60)}}
+	nvme := &smart.Report{Temperature: &smart.Temperature{Current: new(70), OpLimitMax: new(84), CriticalLimitMax: new(85)}}
+	past, _ := rank(fleetRow{rep: hdd})
+	within, _ := rank(fleetRow{rep: nvme})
+	if past <= within {
+		t.Errorf("rank: failing 61°C drive = %v, in-band 70°C drive = %v", past, within)
+	}
+	if _, ok := rank(fleetRow{rep: &smart.Report{}}); ok {
+		t.Error("a drive with no reading should not rank")
+	}
+}
