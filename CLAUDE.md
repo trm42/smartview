@@ -67,10 +67,11 @@ wake it.
 `internal/smart/testdata/` fixtures cover ATA SSDs and HDDs, NVMe, sparse Apple
 NVMe, and two Seagate FARM logs. Fixture mode **bypasses the smartctl preflight** entirely, so
 smartmontools need not be installed. Drive the resulting TUI with `expect` under
-a pty (`sleep`, `send` keys, `send "q"` to quit), exactly as above. Every
-captured fixture has an empty error log, so only the hand-crafted ones exercise
-the Logs tab's decoded-error-entry renderer: `smart-{sda,nvme}-errors.json`
-and `smart-sdc-failing.json` (see Tests below).
+a pty (`sleep`, `send` keys, `send "q"` to quit), exactly as above. The
+Logs tab's decoded-error-entry renderer is exercised by the hand-crafted
+`smart-{sda,nvme}-errors.json` and `smart-sdc-failing.json` (see Tests below)
+and by one captured drive, `smart-mzvlb1t0.json`, whose entries are benign
+rejected commands on a healthy drive; every other captured error log is empty.
 
 `--fixtures` is only honored by a `-tags dev` build: a release build (plain
 `go build`) still accepts the flag but rejects it at startup with a rebuild
@@ -667,7 +668,7 @@ goroutine (`setNarrow` in app.go is the pattern).
 ## Tests
 
 `internal/smart/testdata/` holds real captured fixtures (WD SN770, OEM SN730,
-Samsung 990 PRO and SK Hynix NVMe; Seagate Exos, Seagate ST4000DM004 and WD
+Samsung 990 PRO, OEM Samsung MZVLB1T0 and SK Hynix NVMe; Seagate Exos, Seagate ST4000DM004 and WD
 Ultrastar HDDs; Samsung 850 EVO and 860 QVO SSDs; sparse Apple NVMe; and two
 Seagate FARM logs). `smart_test.go` parses the original set in detail;
 `metrics_test.go` and `logs_gate_test.go` cover every fixture, the latter

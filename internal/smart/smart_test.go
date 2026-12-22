@@ -161,7 +161,7 @@ func TestParseSparseAppleNVMe(t *testing.T) {
 	}
 }
 
-// TestParseErrorLogEntries uses the hand-crafted fixtures, the only ones with populated error tables.
+// TestParseErrorLogEntries covers every fixture family with a populated error table.
 func TestParseErrorLogEntries(t *testing.T) {
 	t.Run("nvme", func(t *testing.T) {
 		r := parseFixture(t, "smart-nvme-errors.json")
@@ -174,6 +174,20 @@ func TestParseErrorLogEntries(t *testing.T) {
 		e := r.NVMeErrorLog.Table[0]
 		if e.ErrorCount != 3 || e.StatusField.String != "Unrecovered Read Error" {
 			t.Errorf("first NVMe error entry = %+v", e)
+		}
+	})
+	// A captured healthy drive: thousands of rejected commands are logged, none a media error.
+	t.Run("nvme benign", func(t *testing.T) {
+		r := parseFixture(t, "smart-mzvlb1t0.json")
+		if r.NVMeErrorLog == nil || len(r.NVMeErrorLog.Table) != 2 {
+			t.Fatalf("NVMe error log = %+v, want 2 entries", r.NVMeErrorLog)
+		}
+		e := r.NVMeErrorLog.Table[0]
+		if e.ErrorCount != 6769 || e.StatusField.String != "Invalid Field in Command" {
+			t.Errorf("first NVMe error entry = %+v", e)
+		}
+		if got := r.Overall(); got != SeverityOK {
+			t.Errorf("Overall() = %v, want OK", got)
 		}
 	})
 	t.Run("ata", func(t *testing.T) {

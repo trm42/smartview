@@ -38,6 +38,7 @@ func TestPowerMetrics(t *testing.T) {
 		{"smart-860qvo.json", 8936, 3285},
 		{"smart-990pro.json", 1508, 1009},
 		{"smart-hfs512.json", 32394, 298},
+		{"smart-mzvlb1t0.json", 4695, 1162},
 		{"smart-sn730.json", 8574, 302},
 		{"smart-st4000dm004.json", 12353, 3022},
 		{"smart-wuh721414.json", 9343, 2119},
@@ -145,6 +146,7 @@ func TestDataWritten(t *testing.T) {
 		{"smart-wuh721414.json", 29720043120 * 512, WriteSourceDeviceStats, false},
 		{"smart-990pro.json", 24781049 * 512 * 1000, WriteSourceNVMe, false},
 		{"smart-hfs512.json", 47490453 * 512 * 1000, WriteSourceNVMe, false},
+		{"smart-mzvlb1t0.json", 61658335 * 512 * 1000, WriteSourceNVMe, false},
 		{"smart-sn730.json", 77612568 * 512 * 1000, WriteSourceNVMe, false},
 	} {
 		w, ok := parseFixture(t, c.fixture).DataWritten()
