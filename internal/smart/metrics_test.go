@@ -74,6 +74,57 @@ func TestTempRange(t *testing.T) {
 	}
 }
 
+// TestTempLimits pins each drive's own limits, and the hard-disk defaults where it reports none.
+func TestTempLimits(t *testing.T) {
+	for _, c := range []struct {
+		fixture string
+		want    TempLimits
+	}{
+		{"smart-mzvlb1t0.json", TempLimits{84, 85}},
+		{"smart-990pro.json", TempLimits{82, 85}},
+		{"smart-hfs512.json", TempLimits{85, 86}},
+		{"smart-sn730.json", TempLimits{84, 88}},
+		{"smart-wuh721414.json", TempLimits{60, 70}},
+		{"smart-st4000dm004.json", TempLimits{55, 60}},
+		{"smart-sda.json", TempLimits{55, 60}}, // reports 60 for both
+		{"smart-sdb.json", TempLimits{65, 70}}, // reports 70 for both
+		{"smart-nvme.json", defaultTempLimits},
+		{"smart-apple-nvme.json", defaultTempLimits},
+		{"smart-sde-nodata.json", defaultTempLimits},
+	} {
+		if got := parseFixture(t, c.fixture).TempLimits(); got != c.want {
+			t.Errorf("%s: TempLimits = %+v, want %+v", c.fixture, got, c.want)
+		}
+	}
+	for _, c := range []struct {
+		name string
+		temp Temperature
+		want TempLimits
+	}{
+		{"caution only", Temperature{OpLimitMax: new(80)}, TempLimits{80, 85}},
+		{"failing only", Temperature{CriticalLimitMax: new(80)}, TempLimits{75, 80}},
+		{"inverted", Temperature{OpLimitMax: new(90), CriticalLimitMax: new(80)}, TempLimits{75, 80}},
+		{"zero means unreported", Temperature{OpLimitMax: new(0), CriticalLimitMax: new(0)}, defaultTempLimits},
+		{"implausible", Temperature{OpLimitMax: new(-128), LimitMax: new(65262)}, defaultTempLimits},
+	} {
+		if got := (&Report{Temperature: &c.temp}).TempLimits(); got != c.want {
+			t.Errorf("%s: TempLimits = %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}
+
+// TestTempLimitsSeverity: a reading at a limit already carries that limit's grade.
+func TestTempLimitsSeverity(t *testing.T) {
+	l := TempLimits{Caution: 84, Failing: 88}
+	for c, want := range map[int]Severity{
+		66: SeverityOK, 83: SeverityOK, 84: SeverityCaution, 87: SeverityCaution, 88: SeverityFailing,
+	} {
+		if got := l.Severity(c); got != want {
+			t.Errorf("Severity(%d) = %v, want %v", c, got, want)
+		}
+	}
+}
+
 // TestLifeUsedPercent checks the endurance fallback chain, down to an HDD with no indicator.
 func TestLifeUsedPercent(t *testing.T) {
 	for _, c := range []struct {

@@ -406,7 +406,7 @@ func buildTempSparkline(r *smart.Report, runtime []float64) tview.Primitive {
 
 	// Graded on the current temperature, and only once it leaves the band.
 	color := activeTheme.BarHealthy
-	if sev := tempSeverity(now); sev != smart.SeverityOK {
+	if sev := r.TempLimits().Severity(now); sev != smart.SeverityOK {
 		color = severityColor(sev)
 	}
 

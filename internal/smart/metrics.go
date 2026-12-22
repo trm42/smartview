@@ -3,6 +3,7 @@
 package smart
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 )
@@ -136,6 +137,54 @@ func (r *Report) CurrentTemp() (int, bool) {
 		return *r.NVMeHealth.Temperature, true
 	}
 	return 0, false
+}
+
+// TempLimits are the Celsius readings at which a drive grades Caution and Failing.
+type TempLimits struct{ Caution, Failing int }
+
+// defaultTempLimits are hard-disk assumptions for a drive that reports no limits.
+var defaultTempLimits = TempLimits{Caution: 55, Failing: 65}
+
+// tempLimitGap separates the two limits when a drive reports only one distinct value.
+const tempLimitGap = 5
+
+// TempLimits returns the drive's own temperature limits, or defaultTempLimits when it reports none.
+func (r *Report) TempLimits() TempLimits {
+	if r.Temperature == nil {
+		return defaultTempLimits
+	}
+	limit := func(p *int) int {
+		if p == nil || *p <= 0 || !plausibleTemp(*p) {
+			return 0
+		}
+		return *p
+	}
+	t := r.Temperature
+	l := TempLimits{
+		Caution: limit(t.OpLimitMax),
+		Failing: cmp.Or(limit(t.CriticalLimitMax), limit(t.LimitMax)),
+	}
+	switch {
+	case l == TempLimits{}:
+		return defaultTempLimits
+	case l.Failing == 0:
+		l.Failing = l.Caution + tempLimitGap
+	case l.Caution == 0 || l.Caution >= l.Failing:
+		l.Caution = l.Failing - tempLimitGap
+	}
+	return l
+}
+
+// Severity grades a temperature for display colouring only; Overall never derives from it.
+func (l TempLimits) Severity(celsius int) Severity {
+	switch {
+	case celsius >= l.Failing:
+		return SeverityFailing
+	case celsius >= l.Caution:
+		return SeverityCaution
+	default:
+		return SeverityOK
+	}
 }
 
 // PowerOnHours returns the accumulated power-on time in hours.

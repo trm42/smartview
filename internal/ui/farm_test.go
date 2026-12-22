@@ -31,19 +31,19 @@ func loadFARM(t *testing.T) *smart.FARM {
 // Every rendered farm line must start its value at exactly farmValueCol, or
 // hangingIndent's cut lands inside the label.
 func TestFarmValuesStartAtTheValueColumn(t *testing.T) {
-	f := loadFARM(t)
+	r := &smart.Report{FARM: loadFARM(t)}
 	const marker = "[-:-:-] "
 	checked := 0
 	for _, box := range []struct {
 		name  string
-		write func(*strings.Builder, *smart.FARM)
+		write func(*strings.Builder, *smart.Report)
 	}{
 		{"drive", writeFarmDriveInfo},
 		{"errors", writeFarmErrors},
 		{"environment", writeFarmEnvironment},
 		{"workload", writeFarmWorkload},
 	} {
-		for _, line := range strings.Split(strings.TrimRight(farmBoxText(box.write, f), "\n"), "\n") {
+		for _, line := range strings.Split(strings.TrimRight(farmBoxText(box.write, r), "\n"), "\n") {
 			head, _, found := strings.Cut(line, marker)
 			if !found {
 				t.Errorf("%s: line is not a farmRow: %q", box.name, line)

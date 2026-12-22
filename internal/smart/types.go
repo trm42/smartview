@@ -97,13 +97,17 @@ type SmartStatus struct {
 	} `json:"nvme"`
 }
 
-// Temperature in Celsius. NVMe populates only Current; ATA adds the min-max block.
+// Temperature in Celsius. ATA adds the min-max block; either protocol may report its limits.
 type Temperature struct {
 	Current       *int `json:"current"`
 	PowerCycleMin *int `json:"power_cycle_min"`
 	PowerCycleMax *int `json:"power_cycle_max"`
 	LifetimeMin   *int `json:"lifetime_min"`
 	LifetimeMax   *int `json:"lifetime_max"`
+
+	OpLimitMax       *int `json:"op_limit_max"`       // ATA recommended maximum, NVMe warning threshold
+	LimitMax         *int `json:"limit_max"`          // ATA absolute maximum
+	CriticalLimitMax *int `json:"critical_limit_max"` // NVMe critical threshold
 }
 
 // PowerOnTime is the accumulated power-on duration.

@@ -30,7 +30,7 @@ func TestTempChartReadsTheCurrentTemperature(t *testing.T) {
 		current int
 		sev     smart.Severity
 	}{
-		{"hotter than the log", 61, smart.SeverityCaution},
+		{"hotter than the log", 57, smart.SeverityCaution},
 		{"failing", 70, smart.SeverityFailing},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

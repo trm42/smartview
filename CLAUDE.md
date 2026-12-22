@@ -303,6 +303,12 @@ goroutine (`setNarrow` in app.go is the pattern).
   a gauge (the NVMe health log) over a row (any fallback). `PctUsedSeverity`
   and `SpareSeverity` are the only wear graders: `Overall` grades the same
   readings through them, so no gauge, row or bar can disagree with the verdict.
+- **Temperature is graded by the drive's own limits.** `Report.TempLimits` reads
+  `op_limit_max` as Caution and `critical_limit_max` (NVMe) or `limit_max` (ATA)
+  as Failing, and only a drive reporting neither gets the hard-disk assumption
+  of 55/65 °C. Many ATA drives report one maximum in both fields, so Caution
+  then starts `tempLimitGap` below it. Every temperature sink grades through
+  `TempLimits.Severity`; it is colouring only, and `Overall` never reads it.
 - **Capability-driven tabs** (detail.go). `allTabs` is the registry: one entry
   per tab pairing its id and title with the predicate that decides whether this
   drive has data for it, so adding a view is one entry plus a `buildTabView`

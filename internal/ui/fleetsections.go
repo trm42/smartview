@@ -72,7 +72,7 @@ func temperatureSection() fleetSection {
 			now := numCell(dash)
 			sev := smart.SeverityOK
 			if t, ok := r.CurrentTemp(); ok {
-				sev = tempSeverity(t)
+				sev = r.TempLimits().Severity(t)
 				now = sevCell(fmt.Sprintf("%d°C", t), sev)
 			}
 
