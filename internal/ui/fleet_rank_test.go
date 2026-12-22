@@ -27,14 +27,14 @@ func TestFleetHealthSortsNoVerdictLast(t *testing.T) {
 		"/dev/sde": noData,
 		"/dev/sdz": healthy,
 	}
-	devices := make([]smart.Device, len(names))
+	rows := make([]fleetRow, len(names))
 	for i, n := range names {
-		devices[i] = smart.Device{Name: n, Protocol: "ATA"}
+		rows[i] = fleetRow{dev: smart.Device{Name: n, Protocol: "ATA"}, rep: reports[n]}
 	}
 
 	v := newFleetView(nil)
 	v.activeID = "health"
-	v.refresh(devices, reports, nil, nil, nil, nil)
+	v.refresh(rows)
 
 	got := make([]string, 0, len(names))
 	for row := 1; row < v.table.GetRowCount(); row++ {
@@ -50,7 +50,7 @@ func TestFleetHealthSortsNoVerdictLast(t *testing.T) {
 		t.Errorf("health-sorted fleet rows = %v, want %v", got, want)
 	}
 
-	if val, ok := healthSection().rank(fleetRow{dev: devices[2], rep: noData}); ok {
+	if val, ok := healthSection().rank(rows[2]); ok {
 		t.Errorf("no-verdict rank = (%v, true), want ok=false", val)
 	}
 }

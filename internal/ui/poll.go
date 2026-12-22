@@ -133,12 +133,7 @@ func (a *App) applyPoll(results map[string]pollResult) {
 	a.applyResults(results)
 	a.populateList()
 	a.refreshFleet()
-	// A tab-set change rebuilds the views; restore focus.
-	detailFocused := a.detail.HasFocus()
-	a.showSelected()
-	if detailFocused {
-		a.app.SetFocus(a.detail.content())
-	}
+	a.keepDetailFocus(a.showSelected)
 	// Resync focus accents and hints after a possible rebuild.
 	a.refreshChrome()
 	a.refreshing.Store(false)

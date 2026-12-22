@@ -474,7 +474,21 @@ func (a *App) applyTheme(name string) {
 
 // refreshFleet re-renders the fleet table from the current per-drive state.
 func (a *App) refreshFleet() {
-	a.fleet.refresh(a.devices, a.reports, a.history, a.asleep, a.unreadable, a.readErrs)
+	a.fleet.refresh(a.fleetRows())
+}
+
+// fleetRows gathers each drive's current state for the fleet table.
+func (a *App) fleetRows() []fleetRow {
+	rows := make([]fleetRow, 0, len(a.devices))
+	for _, d := range a.devices {
+		row := fleetRow{dev: d, rep: a.reports[d.Name], asleep: a.asleep[d.Name],
+			unreadable: a.unreadable[d.Name], failed: a.readErrs[d.Name] != nil}
+		if row.rep != nil {
+			row.series, row.onDeviceLog = row.rep.TempHistory(a.history[d.Name])
+		}
+		rows = append(rows, row)
+	}
+	return rows
 }
 
 // repaintAll re-applies the theme everywhere colour was baked in; the detail

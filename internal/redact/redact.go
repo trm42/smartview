@@ -113,26 +113,21 @@ func deviceName(v any) string {
 	return s
 }
 
-// mapStrings rewrites every string value under v in place.
-func mapStrings(v any, fn func(string) string) {
+// mapStrings rewrites every string value under v in place, returning v's replacement.
+func mapStrings(v any, fn func(string) string) any {
 	switch v := v.(type) {
+	case string:
+		return fn(v)
 	case []any:
 		for i, e := range v {
-			if s, ok := e.(string); ok {
-				v[i] = fn(s)
-			} else {
-				mapStrings(e, fn)
-			}
+			v[i] = mapStrings(e, fn)
 		}
 	case object:
 		for i := range v {
-			if s, ok := v[i].Val.(string); ok {
-				v[i].Val = fn(s)
-			} else {
-				mapStrings(v[i].Val, fn)
-			}
+			v[i].Val = mapStrings(v[i].Val, fn)
 		}
 	}
+	return v
 }
 
 // DeviceName returns the top-level device.name, or "" when absent.

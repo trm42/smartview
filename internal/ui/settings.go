@@ -65,7 +65,7 @@ var settingsRows = []settingRow{
 		approxHelp: settingsThemeApproxHelp,
 		changed:    func(a, b config.Config) bool { return a.Theme != b.Theme },
 		add: func(f *tview.Form, label string, cfg *config.Config, mark func()) {
-			f.AddDropDown(label, themeCycle, indexOr(themeCycle, cfg.Theme, 0),
+			f.AddDropDown(label, themeCycle, max(slices.Index(themeCycle, cfg.Theme), 0),
 				func(opt string, _ int) { cfg.Theme = opt; mark() })
 		},
 	},
@@ -76,7 +76,7 @@ var settingsRows = []settingRow{
 		add: func(f *tview.Form, label string, cfg *config.Config, mark func()) {
 			intervals := intervalChoices(cfg.RefreshInterval.Duration())
 			f.AddDropDown(label, labelDurations(intervals),
-				indexOr(intervals, cfg.RefreshInterval.Duration(), 0),
+				max(slices.Index(intervals, cfg.RefreshInterval.Duration()), 0),
 				func(_ string, i int) {
 					if i >= 0 && i < len(intervals) {
 						cfg.RefreshInterval = config.Duration(intervals[i])
@@ -106,7 +106,7 @@ var settingsRows = []settingRow{
 		help:    "Which screen to open on. Next run.",
 		changed: func(a, b config.Config) bool { return a.StartView != b.StartView },
 		add: func(f *tview.Form, label string, cfg *config.Config, mark func()) {
-			f.AddDropDown(label, config.StartViews, indexOr(config.StartViews, cfg.StartView, 0),
+			f.AddDropDown(label, config.StartViews, max(slices.Index(config.StartViews, cfg.StartView), 0),
 				func(opt string, _ int) { cfg.StartView = opt; mark() })
 		},
 	},
@@ -339,14 +339,6 @@ func labelDurations(ds []time.Duration) []string {
 	return out
 }
 
-// indexOr is slices.Index with a fallback.
-func indexOr[S ~[]E, E comparable](s S, v E, fallback int) int {
-	if i := slices.Index(s, v); i >= 0 {
-		return i
-	}
-	return fallback
-}
-
 // centeredBox centres a fixed-size primitive, sizing itself from the screen in Draw.
 type centeredBox struct {
 	*tview.Flex
@@ -384,15 +376,12 @@ func centeredModal(p tview.Primitive, width, height int) tview.Primitive {
 
 // rebuildDetail forces the detail to rebuild its tab views from the cached report.
 func (a *App) rebuildDetail() {
-	// The rebuild destroys the focused page; re-home focus if it was on the detail.
-	focused := a.detail.HasFocus()
-	a.detail.device = "" // forces update's rebuild branch
-	a.showSelected()
-	if len(a.devices) == 0 {
-		// showDevice returns early with no devices; re-show the last placeholder.
-		a.detail.showPlaceholder(a.detail.placeholder)
-	}
-	if focused {
-		a.app.SetFocus(a.detail.content())
-	}
+	a.keepDetailFocus(func() {
+		a.detail.device = "" // forces update's rebuild branch
+		a.showSelected()
+		if len(a.devices) == 0 {
+			// showDevice returns early with no devices; re-show the last placeholder.
+			a.detail.showPlaceholder(a.detail.placeholder)
+		}
+	})
 }

@@ -125,21 +125,20 @@ func (s *scrollTable) Draw(screen tcell.Screen) {
 	drawScrollArrows(screen, s, row, s.GetRowCount())
 }
 
-// scrollList is a List plus the shared scroll arrows; linesPerItem converts
-// items to row units (a secondary-text list spends two rows per item).
+// scrollList is a secondary-text List plus the shared scroll arrows.
 type scrollList struct {
 	*tview.List
-	linesPerItem int
 }
 
-func newScrollList(linesPerItem int) *scrollList {
-	return &scrollList{List: tview.NewList(), linesPerItem: linesPerItem}
+func newScrollList() *scrollList {
+	return &scrollList{List: tview.NewList()}
 }
 
 func (s *scrollList) Draw(screen tcell.Screen) {
 	s.List.Draw(screen)
 	offset, _ := s.GetOffset()
-	drawScrollArrows(screen, s, offset*s.linesPerItem, s.GetItemCount()*s.linesPerItem)
+	const rowsPerItem = 2 // main plus secondary text
+	drawScrollArrows(screen, s, offset*rowsPerItem, s.GetItemCount()*rowsPerItem)
 }
 
 // InputHandler adds j/k, which tview.List lacks; the narrow layout takes ↑/↓

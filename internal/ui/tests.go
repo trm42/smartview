@@ -45,7 +45,7 @@ func newTestsView(r *smart.Report, actions selfTestActions) *testsView {
 		Flex:    tview.NewFlex().SetDirection(tview.FlexRow),
 		actions: actions,
 		instr:   tview.NewTextView().SetDynamicColors(true),
-		list:    newScrollList(2), // each item shows main + secondary text
+		list:    newScrollList(),
 		info:    newScrollTextView(),
 	}
 	v.list.ShowSecondaryText(true)

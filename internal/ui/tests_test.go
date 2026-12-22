@@ -86,28 +86,6 @@ func TestTestsViewRunning(t *testing.T) {
 	}
 }
 
-// visibleBarText strips tview color markup so the bar's printed characters
-// (the centered percent label) can be asserted independent of per-cell colors.
-func visibleBarText(bar string) string {
-	var b strings.Builder
-	depth := 0
-	for _, r := range bar {
-		switch r {
-		case '[':
-			depth++
-		case ']':
-			if depth > 0 {
-				depth--
-			}
-		default:
-			if depth == 0 {
-				b.WriteRune(r)
-			}
-		}
-	}
-	return strings.TrimSpace(b.String())
-}
-
 func TestProgressBar(t *testing.T) {
 	// The bar is one run of █ in the theme's OK colour followed by one run of ░
 	// in the muted colour, then the label. Counting █ gives the filled cells;
@@ -117,19 +95,19 @@ func TestProgressBar(t *testing.T) {
 	if got := filled(0); got != 0 {
 		t.Errorf("0%% bar filled cells = %d, want 0", got)
 	}
-	if got := visibleBarText(progressBar(0)); !strings.Contains(got, "0%") {
+	if got := stripTags(progressBar(0)); !strings.Contains(got, "0%") {
 		t.Errorf("0%% bar should contain label, got %q", got)
 	}
 	if got := filled(50); got != 12 {
 		t.Errorf("50%% bar filled cells = %d, want 12", got)
 	}
-	if got := visibleBarText(progressBar(50)); !strings.Contains(got, "50%") {
+	if got := stripTags(progressBar(50)); !strings.Contains(got, "50%") {
 		t.Errorf("50%% bar should contain label, got %q", got)
 	}
 	if got := filled(100); got != barWidth {
 		t.Errorf("100%% bar filled cells = %d, want %d", got, barWidth)
 	}
-	if got := visibleBarText(progressBar(100)); !strings.Contains(got, "100%") {
+	if got := stripTags(progressBar(100)); !strings.Contains(got, "100%") {
 		t.Errorf("100%% bar should contain label, got %q", got)
 	}
 	// Out-of-range percentages clamp rather than overflowing the bar.

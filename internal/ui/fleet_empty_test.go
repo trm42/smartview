@@ -181,12 +181,11 @@ func TestFleetLegendGrowsToFit(t *testing.T) {
 
 	v := newFleetView(nil)
 	v.SetRect(0, 0, 80, 30)
-	devs := []smart.Device{{Name: "/dev/sda"}, {Name: "/dev/sdb"}, {Name: "/dev/sdx"}}
-	reports := map[string]*smart.Report{
-		"/dev/sda": fixtureReport(t, "smart-sda.json"),
-		"/dev/sdb": fixtureReport(t, "smart-sdb.json"),
-	}
-	v.refresh(devs, reports, nil, map[string]bool{"/dev/sda": true}, nil, nil)
+	v.refresh([]fleetRow{
+		{dev: smart.Device{Name: "/dev/sda"}, rep: fixtureReport(t, "smart-sda.json"), asleep: true},
+		{dev: smart.Device{Name: "/dev/sdb"}, rep: fixtureReport(t, "smart-sdb.json")},
+		{dev: smart.Device{Name: "/dev/sdx"}},
+	})
 	v.Draw(screen)
 
 	_, _, w, h := v.legend.GetInnerRect()

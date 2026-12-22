@@ -3,6 +3,7 @@
 package smart
 
 import (
+	"cmp"
 	"encoding/json"
 	"slices"
 	"strconv"
@@ -43,6 +44,9 @@ type FARM struct {
 	Environment FARMEnvironment `json:"page_4_environment_statistics"`
 	Reliability FARMReliability `json:"page_5_reliability_statistics"`
 }
+
+// SectorBytes is the logical block size (default 512 B), the unit of the sector counters.
+func (f *FARM) SectorBytes() int64 { return cmp.Or(f.DriveInfo.LogicalSectorB, 512) }
 
 // FARMDriveInfo is FARM page 1: identity, wear and recording-technology summary.
 type FARMDriveInfo struct {

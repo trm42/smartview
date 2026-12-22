@@ -3,9 +3,6 @@
 package ui
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -25,32 +22,18 @@ func durationLine(r *smart.Report) string {
 // pollingReport is an ATA report advertising only the given polling minutes.
 func pollingReport(t *testing.T, polling string) *smart.Report {
 	t.Helper()
-	var r smart.Report
-	doc := `{"device":{"protocol":"ATA"},"ata_smart_data":{"self_test":{"polling_minutes":` + polling + `}}}`
-	if err := json.Unmarshal([]byte(doc), &r); err != nil {
-		t.Fatalf("parse %s: %v", polling, err)
-	}
-	return &r
+	return decodeReport(t, `{"device":{"protocol":"ATA"},"ata_smart_data":{"self_test":{"polling_minutes":`+polling+`}}}`)
 }
 
 // TestSelfTestDurationsOmitUnreported: a polling time the drive does not
 // report is absent from the line, and only a reported zero renders as 0 min.
 func TestSelfTestDurationsOmitUnreported(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "smart", "testdata", "smart-sdb.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var samsung smart.Report
-	if err := json.Unmarshal(data, &samsung); err != nil {
-		t.Fatal(err)
-	}
-
 	tests := []struct {
 		name   string
 		report *smart.Report
 		want   string
 	}{
-		{"samsung fixture has no conveyance", &samsung, "Estimated duration: short 2 min · extended ~4 h"},
+		{"samsung fixture has no conveyance", fixtureReport(t, "smart-sdb.json"), "Estimated duration: short 2 min · extended ~4 h"},
 		{"all three", pollingReport(t, `{"short":1,"extended":1804,"conveyance":2}`),
 			"Estimated duration: short 1 min · extended ~30 h · conveyance 2 min"},
 		{"extended only", pollingReport(t, `{"extended":120}`), "Estimated duration: extended ~2 h"},
