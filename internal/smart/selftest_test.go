@@ -4,6 +4,7 @@ package smart
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -107,6 +108,21 @@ func TestRunSelfTestRejectsBadType(t *testing.T) {
 	for _, bad := range []SelfTestType{"conveyance", "selective", "offline", ""} {
 		if err := RunSelfTest(t.Context(), "/dev/sda", bad); err == nil {
 			t.Errorf("RunSelfTest(%q) = nil, want error", bad)
+		}
+	}
+}
+
+// TestSelfTestCommandReadsTheExitStatus: an ATA refusal reaches JSON only as an exit bit, while
+// the health bits above it are set on a drive that did start the test.
+func TestSelfTestCommandReadsTheExitStatus(t *testing.T) {
+	for status, wantErr := range map[int]bool{0: false, 1: true, 2: true, 4: true, 68: true, 8: false, 64: false, 192: false} {
+		fakeSmartctlScript(t, printBody(fmt.Sprintf(`{"smartctl":{"exit_status":%d}}`, status))+
+			fmt.Sprintf("exit %d\n", status))
+		if err := RunSelfTest(t.Context(), "/dev/sda", SelfTestShort); (err != nil) != wantErr {
+			t.Errorf("RunSelfTest with exit status %d = %v, want error %v", status, err, wantErr)
+		}
+		if err := AbortSelfTest(t.Context(), "/dev/sda"); (err != nil) != wantErr {
+			t.Errorf("AbortSelfTest with exit status %d = %v, want error %v", status, err, wantErr)
 		}
 	}
 }

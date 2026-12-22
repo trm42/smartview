@@ -3,6 +3,7 @@
 package smart
 
 import (
+	"math"
 	"slices"
 	"strings"
 )
@@ -248,8 +249,13 @@ func (r *Report) DataWritten() (WriteTotal, bool) {
 	if v, ok := r.deviceStat(StatSectorsWritten); ok {
 		return WriteTotal{Bytes: v * r.SectorBytes(), Source: WriteSourceDeviceStats}, true
 	}
-	if v, ok := r.attrRaw(241); ok {
-		return WriteTotal{Bytes: AttrLBABytes(v), Source: WriteSourceAttribute}, true
+	for _, a := range r.Attributes() {
+		if a.ID != 241 {
+			continue
+		}
+		if b, ok := a.DataBytes(); ok {
+			return WriteTotal{Bytes: b, Source: WriteSourceAttribute}, true
+		}
 	}
 	return WriteTotal{}, false
 }
@@ -333,5 +339,37 @@ func sctSeries(r *Report) ([]float64, bool) {
 	return out, len(out) > 1
 }
 
-// AttrLBABytes converts an ATA attribute 241/242 LBA count to bytes, assuming 512-byte LBAs.
-func AttrLBABytes(lbas int64) int64 { return lbas * 512 }
+// DataBytes converts a data-total attribute (241/242) to bytes using the unit smartctl's name
+// for it states; false when the name states none.
+func (a *ATAAttribute) DataBytes() (int64, bool) {
+	unit, ok := a.dataUnit()
+	if !ok {
+		return 0, false
+	}
+	n, ok := LeadingInt(a.Raw.String)
+	if !ok {
+		n = a.Raw.Value
+	}
+	if n < 0 || n > math.MaxInt64/unit {
+		return 0, false
+	}
+	return n * unit, true
+}
+
+// dataUnit is the byte size of one raw count, from the drive database's attribute name.
+func (a *ATAAttribute) dataUnit() (int64, bool) {
+	name := strings.ToLower(a.Name)
+	switch {
+	case strings.HasSuffix(name, "_32mib"):
+		return 32 << 20, true
+	case strings.HasSuffix(name, "_gib"):
+		return 1 << 30, true
+	case strings.HasSuffix(name, "_gb"):
+		return 1e9, true
+	case strings.HasSuffix(name, "_low"): // half of a split counter
+		return 0, false
+	case containsAny(name, "lba", "sectors"):
+		return 512, true
+	}
+	return 0, false
+}

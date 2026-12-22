@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 
 	"github.com/trm42/smartview/internal/config"
@@ -22,8 +23,40 @@ func TestEscNeutralisesColorTags(t *testing.T) {
 	if !strings.Contains(got, "PWNED") {
 		t.Fatalf("esc dropped the literal text: %q", got)
 	}
-	if got != tview.Escape("[red]PWNED[-]") {
-		t.Fatalf("esc = %q, want tview.Escape output", got)
+}
+
+// TestEscRendersEveryTagLiterally draws each hostile string and reads the cells back: the text
+// must survive whole and the style must never change, URL tags included.
+func TestEscRendersEveryTagLiterally(t *testing.T) {
+	for _, in := range []string{
+		"[red]X[-]", "[red:::/]X", "[:::https://e.example/]X", "[::b:https://e.example/?a=(b)]X",
+		"[red:::-]X", `["region"]X`, "[[red]X", "[red[]X", "[[:::a/b]]X", "[]", "[SAT]", "trailing [", "a]b[c",
+	} {
+		screen := tcell.NewSimulationScreen("UTF-8")
+		if err := screen.Init(); err != nil {
+			t.Fatal(err)
+		}
+		screen.SetSize(60, 1)
+		tv := tview.NewTextView().SetDynamicColors(true).SetRegions(true).SetText(esc(in) + "|")
+		tv.SetRect(0, 0, 60, 1)
+		tv.Draw(screen)
+		screen.Show()
+
+		cells, _, _ := screen.GetContents()
+		var got strings.Builder
+		for i, c := range cells {
+			got.WriteString(string(c.Runes))
+			if i < len(in) && c.Style != cells[len(in)].Style {
+				t.Errorf("%q: cell %d takes a different style", in, i)
+			}
+		}
+		if text := strings.TrimRight(got.String(), " "); text != in+"|" {
+			t.Errorf("esc(%q) renders as %q", in, text)
+		}
+		if w := tview.TaggedStringWidth(esc(in)); w != len(in) {
+			t.Errorf("esc(%q) measures %d cells, want %d", in, w, len(in))
+		}
+		screen.Fini()
 	}
 }
 
@@ -41,7 +74,7 @@ func TestIdentityTextEscapesDriveFields(t *testing.T) {
 	// Both column layouts, so neither formatting path can leak a live tag.
 	out := identityText(r, 40) + identityText(r, 120)
 	// The escaped form must appear...
-	if !strings.Contains(out, tview.Escape(hostile)) {
+	if !strings.Contains(out, esc(hostile)) {
 		t.Fatalf("identityText did not escape the hostile field; got:\n%s", out)
 	}
 	// ...and the only live [green] tags must be the real verdict styling, not the
@@ -79,7 +112,7 @@ func TestErrorNoticeEscapesSmartctlText(t *testing.T) {
 	a, _ := recordingApp(t, config.Default())
 	a.showSettings() // an open modal queues the notice, where its text can be read
 	a.showError("start the self-test", errors.New("open /dev/sda [SAT] failed"))
-	if len(a.pendingNotices) != 1 || !strings.Contains(a.pendingNotices[0], tview.Escape("[SAT]")) {
+	if len(a.pendingNotices) != 1 || !strings.Contains(a.pendingNotices[0], esc("[SAT]")) {
 		t.Errorf("queued notice = %q, want the bracketed text escaped", a.pendingNotices)
 	}
 }

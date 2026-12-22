@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 )
 
 // Path is the default config location under os.UserConfigDir.
@@ -65,13 +66,17 @@ func Save(path string, c Config) error {
 		path = target
 	}
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("create %s: %w", dir, err)
+	own, err := inheritOwner(path)
+	if err != nil {
+		return err
+	}
+	if err := own.mkdirAll(dir); err != nil {
+		return err
 	}
 	body := fmt.Sprintf(template, c.Theme, c.RefreshInterval.Duration().String(),
 		c.StandbyAware, c.ShowUnavailableTabs, c.StartView)
 
-	tmp, err := writeTemp(dir, body)
+	tmp, err := writeTemp(dir, body, own)
 	if err != nil {
 		return err
 	}
@@ -82,9 +87,74 @@ func Save(path string, c Config) error {
 	return nil
 }
 
+// ownership is what a saved file takes from what it replaces, so a save under sudo leaves
+// the config readable by the user it belongs to.
+type ownership struct {
+	uid, gid int
+	mode     fs.FileMode
+}
+
+// inheritOwner reads path's ownership, or its nearest existing ancestor's when path is new.
+func inheritOwner(path string) (ownership, error) {
+	const newFileMode = 0o600
+	for p := path; ; p = filepath.Dir(p) {
+		fi, err := os.Stat(p)
+		if errors.Is(err, fs.ErrNotExist) && p != filepath.Dir(p) {
+			continue
+		}
+		if err != nil {
+			return ownership{}, fmt.Errorf("inspect %s: %w", p, err)
+		}
+		own := ownership{uid: -1, gid: -1, mode: newFileMode} // -1 leaves an id unchanged
+		if st, ok := fi.Sys().(*syscall.Stat_t); ok {
+			own.uid, own.gid = int(st.Uid), int(st.Gid)
+		}
+		if p == path {
+			own.mode = fi.Mode().Perm()
+		}
+		return own, nil
+	}
+}
+
+// mkdirAll creates dir and any missing parents, handing each one it creates to the owner.
+func (o ownership) mkdirAll(dir string) error {
+	var missing []string
+	for d := dir; ; d = filepath.Dir(d) {
+		if _, err := os.Stat(d); !errors.Is(err, fs.ErrNotExist) {
+			break
+		}
+		missing = append(missing, d)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("create %s: %w", dir, err)
+	}
+	if os.Geteuid() != 0 {
+		return nil
+	}
+	for _, d := range missing {
+		if err := os.Lchown(d, o.uid, o.gid); err != nil {
+			return fmt.Errorf("set the owner of %s: %w", d, err)
+		}
+	}
+	return nil
+}
+
+// apply gives f the mode and, as root, the owner; only root can hand a file to someone else.
+func (o ownership) apply(f *os.File) error {
+	if os.Geteuid() == 0 {
+		if err := f.Chown(o.uid, o.gid); err != nil {
+			return fmt.Errorf("set the owner of %s: %w", f.Name(), err)
+		}
+	}
+	if err := f.Chmod(o.mode); err != nil {
+		return fmt.Errorf("set the mode of %s: %w", f.Name(), err)
+	}
+	return nil
+}
+
 // writeTemp writes body to a new file in dir and returns its closed name,
 // removing it on any failure.
-func writeTemp(dir, body string) (name string, err error) {
+func writeTemp(dir, body string, own ownership) (name string, err error) {
 	f, err := os.CreateTemp(dir, ".config-*.toml")
 	if err != nil {
 		return "", fmt.Errorf("create a temporary file in %s: %w", dir, err)
@@ -99,6 +169,9 @@ func writeTemp(dir, body string) (name string, err error) {
 	}()
 	if _, err = f.WriteString(body); err != nil {
 		return "", fmt.Errorf("write %s: %w", f.Name(), err)
+	}
+	if err = own.apply(f); err != nil {
+		return "", err
 	}
 	return f.Name(), nil
 }

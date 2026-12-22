@@ -24,6 +24,7 @@ type fleetRow struct {
 	// asleep, unreadable: rep is the last good reading, not a current one.
 	asleep     bool
 	unreadable bool
+	failed     bool // the read failed and there is no report to fall back on
 }
 
 // fleetCell is one rendered cell; the producer must escape drive-controlled text.

@@ -15,13 +15,10 @@ type startedTest struct {
 	seen bool
 }
 
-// selfTestStarted reports the self-test type smartview started on the selected drive, or "".
+// selfTestStarted reports the self-test type smartview started on the drive being shown, or "".
+// The list index still names the previous drive while its changed-func renders.
 func (a *App) selfTestStarted() smart.SelfTestType {
-	dev, ok := a.selectedDevice()
-	if !ok {
-		return ""
-	}
-	return a.startedTests[dev.Name].typ
+	return a.startedTests[a.shownDevice].typ
 }
 
 // observeSelfTest drops a recorded type only after the drive was seen running it, so the post-start refresh cannot race it.

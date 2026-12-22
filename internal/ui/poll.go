@@ -3,7 +3,9 @@
 package ui
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -42,6 +44,7 @@ func (a *App) pollLoop(ctx context.Context, interval time.Duration) {
 type pollResult struct {
 	rep     *smart.Report
 	standby bool
+	err     error // why a failed read produced nothing; may be nil
 }
 
 // failed reports a read that produced nothing, not even a standby envelope.
@@ -107,13 +110,16 @@ func (a *App) fetchAll(ctx context.Context, wake bool, f fetchers) map[string]po
 // fetchDevice reads one drive; both calls take the same policy, since either one wakes it.
 func fetchDevice(ctx context.Context, d smart.Device, policy smart.PowerPolicy, f fetchers) pollResult {
 	cctx, cancel := context.WithTimeout(ctx, fetchTimeout)
-	rep, _ := f.info(cctx, d, policy)
+	rep, err := f.info(cctx, d, policy)
 	cancel()
 	res := outcome(rep)
+	if res.failed() {
+		res.err = err
+	}
 	if res.rep == nil || !rep.SupportsFARM() {
 		return res
 	}
-	// FARM is a separate smartctl call; failures just leave the tab hidden.
+	// FARM is a separate smartctl call; on failure applyResults keeps the previous log.
 	fctx, fcancel := context.WithTimeout(ctx, fetchTimeout)
 	defer fcancel()
 	if farm, ferr := f.farm(fctx, d, policy); ferr == nil && farm != nil {
@@ -139,6 +145,9 @@ func (a *App) applyPoll(results map[string]pollResult) {
 	a.renderSpinner()
 }
 
+// errNoData stands in for a failed read that gave no reason.
+var errNoData = errors.New("smartctl returned no data")
+
 // applyResults folds a poll batch into the App state; event-loop only.
 func (a *App) applyResults(results map[string]pollResult) {
 	now := time.Now()
@@ -146,12 +155,16 @@ func (a *App) applyResults(results map[string]pollResult) {
 		prev := a.reports[name]
 		hadReading := prev != nil && prev.HasHealth()
 		if res.failed() {
-			// A cached reading becomes the stale one; without one, the asleep mark is all the row has.
-			if hadReading {
+			// A cached reading becomes the stale one; without one, a sleeper keeps its mark.
+			switch {
+			case hadReading:
 				a.asleep[name], a.unreadable[name] = false, true
+			case prev == nil && !a.asleep[name]:
+				a.readErrs[name] = cmp.Or(res.err, errNoData)
 			}
 			continue
 		}
+		delete(a.readErrs, name)
 		a.asleep[name] = res.standby
 		a.unreadable[name] = false
 		if res.standby {
@@ -161,6 +174,9 @@ func (a *App) applyResults(results map[string]pollResult) {
 		if !res.rep.HasHealth() && hadReading {
 			a.unreadable[name] = true
 			continue
+		}
+		if prev != nil && res.rep.FARM == nil && prev.SerialNumber == res.rep.SerialNumber {
+			res.rep.FARM = prev.FARM // one missed fetch must not drop the tab
 		}
 		a.reports[name] = res.rep
 		a.lastRead[name] = now

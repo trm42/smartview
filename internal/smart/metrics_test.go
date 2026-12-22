@@ -274,3 +274,26 @@ func TestSectorBytes(t *testing.T) {
 		t.Errorf("4Kn drive: SectorBytes = %d, want 4096", got)
 	}
 }
+
+// TestDataBytesReadsTheUnitFromTheName uses the names smartctl's drive database gives 241/242.
+func TestDataBytesReadsTheUnitFromTheName(t *testing.T) {
+	for _, c := range []struct {
+		name, raw string
+		want      int64
+		ok        bool
+	}{
+		{"Total_LBAs_Written", "10", 10 * 512, true},
+		{"Total_Host_LBA_Read", "10", 10 * 512, true},
+		{"Host_Writes_32MiB", "10", 10 * 32 << 20, true},
+		{"Lifetime_Writes_GiB", "10", 10 << 30, true},
+		{"Lifetime_Wts_Frm_Hst_GB", "10", 10e9, true},
+		{"Host_Writes", "10", 0, false},
+		{"Total_LBAs_Written_Low", "0x0000000010", 0, false},
+		{"Host_Writes_32MiB", "281474976710655", 0, false}, // would overflow
+	} {
+		a := ATAAttribute{ID: 241, Name: c.name, Raw: ATARaw{String: c.raw}}
+		if got, ok := a.DataBytes(); got != c.want || ok != c.ok {
+			t.Errorf("%s raw %s: DataBytes = %d, %v; want %d, %v", c.name, c.raw, got, ok, c.want, c.ok)
+		}
+	}
+}

@@ -196,8 +196,12 @@ func AbortSelfTest(ctx context.Context, name string) error {
 	return runSelfTestCommand(ctx, name, "abort", "-X")
 }
 
-// runSelfTestCommand runs a self-test control command, returning the first error-severity
-// smartctl message as an error.
+// commandFailed masks the exit bits for a rejected command line, a failed open and a failed
+// command; the higher bits describe the drive's health.
+const commandFailed = 1<<0 | 1<<1 | 1<<2
+
+// runSelfTestCommand runs a self-test control command. An ATA refusal prints no JSON message,
+// so the exit status is checked as well as the messages.
 func runSelfTestCommand(ctx context.Context, name, action string, flags ...string) error {
 	args := append(flags, "-j", name)
 	w, err := runJSON[smartctlWrapper](ctx,
@@ -209,6 +213,10 @@ func runSelfTestCommand(ctx context.Context, name, action string, flags ...strin
 		if m.Severity == "error" {
 			return fmt.Errorf("self-test %s for %s: %s", action, name, m.String)
 		}
+	}
+	if status := w.Smartctl.ExitStatus; status&commandFailed != 0 {
+		return fmt.Errorf("self-test %s for %s: smartctl exit status %d; "+
+			"the drive refused the command or is already running a test", action, name, status)
 	}
 	return nil
 }
